@@ -1,0 +1,22 @@
+schema: spec-driven
+
+context: |
+  Project: Spec-Driven Orchestration (SDO) — an additive multi-workstream orchestration
+  layer built on top of stock OpenSpec (1.11.0+).
+  Tech stack: TypeScript, Node.js (v24+), pnpm.
+  Architecture reference: docs/architecture.md
+  Key constraints:
+  - Strictly additive over stock OpenSpec (never modify .openspec.yaml schema or patch openspec).
+  - Stateless CLI/core library (no daemon, no local DB, no central portfolio.yaml in Git).
+  - Pluggable ForgeAdapter (GitHub via gh CLI in v0, GitOnlyAdapter offline fallback).
+  - Multi-human concurrency: scan main + open Spec/Impl PRs, atomic sdo/impl/<change> leases,
+    strictly change-level concurrency in v0.
+
+rules:
+  proposal:
+    - Keep proposals concise and explicitly state Non-Goals.
+    - Call out cross-change dependencies (hard vs. contract) and shared surfaces.
+  design:
+    - Include an explicit "## Interface Contracts" section whenever exposing seams consumed by other changes.
+  tasks:
+    - Every task checkbox must include how to verify completion.
