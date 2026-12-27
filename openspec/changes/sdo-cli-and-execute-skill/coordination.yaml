@@ -1,0 +1,16 @@
+version: 1
+portfolio: v0-wedge
+lane: feature
+depends_on:
+  - change: github-forge-adapter
+    mode: hard
+    reason: "Wires ForgeAdapter, GitHubForgeAdapter, GitOnlyAdapter, trailer codec, and derivePortfolioState into CLI commands"
+  - change: delta-conflict-checker
+    mode: hard
+    reason: "Wires buildPortfolioSnapshot and detectPortfolioConflicts into graph/status/ready/conflicts/check/brief commands"
+shared_surfaces:
+  - "package.json"
+  - "pnpm-lock.yaml"
+  - "README.md"
+  - ".github/workflows/*"
+contract_files: []
