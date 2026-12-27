@@ -132,7 +132,7 @@ openspec/schemas/sdo/
 ### Layer 2: Agent Skills (Composing with Stock `openspec-*`)
 1. **`sdo-plan-portfolio`** — Decomposes an initiative into atomic changes, classifies `hard`/`contract` edges, drafts Spec PR(s) via `openspec-propose`, runs `sdo conflicts`, stops for human review.
 2. **`sdo-dispatch`** — Runs `sdo status --json` and `sdo ready --json`, produces harness-agnostic `sdo brief` packets for unblocked work, and triages `needs-reconcile`, `stale`/`orphaned`, and `blocked-exception` PRs.
-3. **`sdo-execute`** — Worker loop for any harness/bot: `sdo claim` → `openspec-apply-change` → `openspec-verify-change` → reconcile gate → `openspec-archive-change` → ready-for-review, then stop.
+3. **`sdo-execute`** (`skills/sdo-execute/SKILL.md`) — Worker loop for any harness/bot: `sdo ready`/`sdo brief` → `sdo claim` → `openspec-apply-change` → `sdo conflicts` → `openspec-verify-change` → merge-not-rebase sync + mandatory reconcile gate (`sdo check`) → `openspec-archive-change` → ready-for-review, then stop for human merge.
 4. **`sdo-reconcile`** — Resolves `needs-reconcile` / `sdo:conflict`: merges `origin/main` (never rebases pushed Draft PRs), replaces stubs with landed upstream code, runs `openspec-sync-specs` / `openspec-verify-change`, refreshes `upstream_contracts` SHAs.
 
 ### Layer 3: Thin Stateless CLI & `ForgeAdapter` (`@sdo/core`, `sdo`)
@@ -154,14 +154,16 @@ export interface ForgeAdapter {
 - **`GitHubForgeAdapter` (v0):** Single GraphQL query via `gh api graphql` for open PR metadata + targeted file fetches only for PRs touching `openspec/`.
 - **`GitOnlyAdapter`:** Offline fallback reading local `origin/*` refs; explicitly reports forge-derived fields as unavailable.
 
-#### CLI Commands (All Support `--json`)
-- `sdo graph [--mermaid] [--json]` — DAG resolution & topological waves across `main` + open Spec PRs.
-- `sdo status [--portfolio <tag>] [--stale-after 24h] [--json]` — Full portfolio FSM board with lease owners, staleness, orphans, and checks.
-- `sdo ready [--include-stale] [--json]` — Dispatchable `ready_to_claim` changes with provenance & in-flight warnings.
-- `sdo conflicts [change] [--json]` — Structural `(capability-path, requirement-name)` delta-spec overlaps, `shared_surfaces` overlaps, and `contract-drift` / `pending-contract-drift`.
-- `sdo check [change] [--ci] [--json]` — Composite pre-PR & CI gate: DAG validation + `openspec validate --all --strict --json` + `sdo conflicts` + `contract` reconciliation gate.
+#### CLI Commands (`@sdo/cli`, `packages/cli/`; all read commands support `--json` and `--offline`)
+- `sdo graph [--mermaid] [--json] [--offline]` — DAG resolution & topological waves across `main` + open Spec PRs.
+- `sdo status [--portfolio <tag>] [--stale-after 24h] [--json] [--offline]` — Full portfolio FSM board with lease owners, staleness, orphans, and checks.
+- `sdo ready [--include-stale] [--json] [--offline]` — Dispatchable `ready_to_claim` changes with provenance & in-flight warnings.
+- `sdo conflicts [change] [--json] [--offline]` — Structural `(capability-path, requirement-name)` delta-spec overlaps, `shared_surfaces` overlaps, and `contract-drift` / `pending-contract-drift`.
+- `sdo check [change] [--ci] [--json] [--offline]` — Composite pre-PR & CI gate: DAG validation + `openspec validate --all --strict --json` + `sdo conflicts` + `contract` reconciliation gate.
 - `sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]` — Atomic branch lease push + Draft PR creation with `<!-- sdo:v1 ... -->` trailer.
-- `sdo brief <change> [--json]` — Deterministic, harness-agnostic handoff packet for any orchestrator or persistent agent.
+- `sdo brief <change> [--json] [--offline]` — Deterministic, harness-agnostic handoff packet for any orchestrator or persistent agent.
+
+Exit codes: `0` success, `1` domain failure (`sdo check` gate fail, invalid DAG, OpenSpec validation error, error-severity conflicts, blocked reconcile gate, ineligible/raced `sdo claim`), `2` usage or unexpected runtime error.
 
 ---
 

@@ -1,0 +1,255 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_STALE_AFTER_MS,
+  getHelpText,
+  parseArgs,
+  parseDurationMs,
+} from "./args.js";
+import { runCaptured } from "./__tests__/fixtures.js";
+
+function expectCommand(argv: string[]) {
+  const result = parseArgs(argv);
+  expect(result.kind).toBe("command");
+  if (result.kind !== "command") {
+    throw new Error(`expected command, got ${result.kind}`);
+  }
+  return result.command;
+}
+
+function expectError(argv: string[]): string {
+  const result = parseArgs(argv);
+  expect(result.kind).toBe("error");
+  if (result.kind !== "error") {
+    throw new Error(`expected error, got ${result.kind}`);
+  }
+  return result.message;
+}
+
+describe("parseDurationMs", () => {
+  it("parses supported duration units", () => {
+    expect(parseDurationMs("500ms")).toBe(500);
+    expect(parseDurationMs("45s")).toBe(45_000);
+    expect(parseDurationMs("30m")).toBe(30 * 60_000);
+    expect(parseDurationMs("12h")).toBe(12 * 60 * 60_000);
+    expect(parseDurationMs("24h")).toBe(24 * 60 * 60_000);
+    expect(parseDurationMs("7d")).toBe(7 * 24 * 60 * 60_000);
+    expect(parseDurationMs("1w")).toBe(7 * 24 * 60 * 60_000);
+    expect(parseDurationMs(" 2H ")).toBe(2 * 60 * 60_000);
+  });
+
+  it("rejects invalid or non-positive durations", () => {
+    expect(parseDurationMs("")).toBeNull();
+    expect(parseDurationMs("24")).toBeNull();
+    expect(parseDurationMs("24x")).toBeNull();
+    expect(parseDurationMs("0h")).toBeNull();
+    expect(parseDurationMs("-5h")).toBeNull();
+    expect(parseDurationMs("1.5h")).toBeNull();
+    expect(parseDurationMs("hour")).toBeNull();
+  });
+});
+
+describe("parseArgs valid invocations", () => {
+  it("parses graph with defaults and flags", () => {
+    expect(expectCommand(["graph"])).toEqual({
+      command: "graph",
+      json: false,
+      mermaid: false,
+      offline: false,
+    });
+    expect(expectCommand(["graph", "--mermaid", "--offline"])).toEqual({
+      command: "graph",
+      json: false,
+      mermaid: true,
+      offline: true,
+    });
+    expect(expectCommand(["graph", "--json"])).toEqual({
+      command: "graph",
+      json: true,
+      mermaid: false,
+      offline: false,
+    });
+  });
+
+  it("parses status with portfolio and stale-after duration", () => {
+    expect(expectCommand(["status"])).toEqual({
+      command: "status",
+      json: false,
+      offline: false,
+      staleAfterMs: DEFAULT_STALE_AFTER_MS,
+    });
+    expect(
+      expectCommand([
+        "status",
+        "--portfolio",
+        "v0-wedge",
+        "--stale-after",
+        "12h",
+        "--json",
+        "--offline",
+      ]),
+    ).toEqual({
+      command: "status",
+      json: true,
+      offline: true,
+      portfolio: "v0-wedge",
+      staleAfterMs: 12 * 60 * 60_000,
+    });
+    expect(
+      expectCommand(["status", "--portfolio=core", "--stale-after=7d"]),
+    ).toEqual({
+      command: "status",
+      json: false,
+      offline: false,
+      portfolio: "core",
+      staleAfterMs: 7 * 24 * 60 * 60_000,
+    });
+  });
+
+  it("parses ready with include-stale", () => {
+    expect(expectCommand(["ready", "--include-stale", "--json"])).toEqual({
+      command: "ready",
+      json: true,
+      offline: false,
+      includeStale: true,
+    });
+  });
+
+  it("parses conflicts with optional change", () => {
+    expect(expectCommand(["conflicts"])).toEqual({
+      command: "conflicts",
+      json: false,
+      offline: false,
+    });
+    expect(expectCommand(["conflicts", "alpha-change", "--json", "--offline"])).toEqual({
+      command: "conflicts",
+      json: true,
+      offline: true,
+      change: "alpha-change",
+    });
+  });
+
+  it("parses check with ci and optional change", () => {
+    expect(expectCommand(["check"])).toEqual({
+      command: "check",
+      json: false,
+      offline: false,
+      ci: false,
+    });
+    expect(expectCommand(["check", "my-change", "--ci", "--json"])).toEqual({
+      command: "check",
+      json: true,
+      offline: false,
+      ci: true,
+      change: "my-change",
+    });
+  });
+
+  it("parses claim with harness, agent, dry-run", () => {
+    expect(
+      expectCommand([
+        "claim",
+        "my-change",
+        "--harness",
+        "codex",
+        "--agent",
+        "thread-1",
+        "--dry-run",
+        "--json",
+      ]),
+    ).toEqual({
+      command: "claim",
+      json: true,
+      change: "my-change",
+      harness: "codex",
+      agent: "thread-1",
+      dryRun: true,
+    });
+    expect(expectCommand(["claim", "my-change"])).toEqual({
+      command: "claim",
+      json: false,
+      change: "my-change",
+      dryRun: false,
+    });
+  });
+
+  it("parses brief", () => {
+    expect(expectCommand(["brief", "my-change", "--offline", "--json"])).toEqual({
+      command: "brief",
+      json: true,
+      offline: true,
+      change: "my-change",
+    });
+  });
+
+  it("parses help requests", () => {
+    expect(parseArgs(["--help"])).toEqual({ kind: "help" });
+    expect(parseArgs(["-h"])).toEqual({ kind: "help" });
+    expect(parseArgs(["help"])).toEqual({ kind: "help" });
+    expect(parseArgs(["help", "claim"])).toEqual({ kind: "help", command: "claim" });
+    expect(parseArgs(["graph", "--help"])).toEqual({ kind: "help", command: "graph" });
+    expect(parseArgs(["status", "-h"])).toEqual({ kind: "help", command: "status" });
+    expect(getHelpText()).toContain("Usage:");
+    expect(getHelpText()).toContain("graph");
+    expect(getHelpText("graph")).toContain("Usage: sdo graph");
+  });
+});
+
+describe("parseArgs usage errors", () => {
+  it("rejects missing or unknown commands", () => {
+    expect(expectError([])).toMatch(/Missing command/);
+    expect(expectError(["frobnicate"])).toMatch(/Unknown command 'frobnicate'/);
+    expect(expectError(["--bogus"])).toMatch(/Unknown flag '--bogus'/);
+  });
+
+  it("rejects unknown flags per command", () => {
+    expect(expectError(["graph", "--nope"])).toMatch(/Unknown flag '--nope'/);
+    expect(expectError(["status", "--mermaid"])).toMatch(/Unknown flag '--mermaid'/);
+    expect(expectError(["claim", "x", "--offline"])).toMatch(/Unknown flag '--offline'/);
+    expect(expectError(["brief", "x", "--ci"])).toMatch(/Unknown flag '--ci'/);
+    expect(expectError(["graph", "-j"])).toMatch(/Unknown flag '-j'/);
+  });
+
+  it("rejects missing flag values and invalid boolean values", () => {
+    expect(expectError(["status", "--portfolio"])).toMatch(/requires a value/);
+    expect(expectError(["status", "--stale-after"])).toMatch(/requires a value/);
+    expect(expectError(["status", "--portfolio="])).toMatch(/non-empty value/);
+    expect(expectError(["graph", "--json=false"])).toMatch(/does not take a value/);
+    expect(expectError(["claim", "x", "--harness"])).toMatch(/requires a value/);
+  });
+
+  it("rejects invalid durations", () => {
+    expect(expectError(["status", "--stale-after", "24x"])).toMatch(/Invalid --stale-after duration/);
+    expect(expectError(["status", "--stale-after", "0h"])).toMatch(/Invalid --stale-after duration/);
+  });
+
+  it("rejects missing change arguments and extra positionals", () => {
+    expect(expectError(["claim"])).toMatch(/Missing required <change>/);
+    expect(expectError(["brief"])).toMatch(/Missing required <change>/);
+    expect(expectError(["claim", "a", "b"])).toMatch(/Unexpected argument 'b'/);
+    expect(expectError(["brief", "a", "b"])).toMatch(/Unexpected argument 'b'/);
+    expect(expectError(["conflicts", "a", "b"])).toMatch(/Unexpected argument 'b'/);
+    expect(expectError(["graph", "a"])).toMatch(/Unexpected argument 'a'/);
+    expect(expectError(["conflicts", "Bad_ID"])).toMatch(/Invalid change id/);
+    expect(expectError(["claim", "Bad_ID"])).toMatch(/Invalid change id/);
+  });
+
+  it("rejects combining --mermaid and --json", () => {
+    expect(expectError(["graph", "--mermaid", "--json"])).toMatch(/cannot be combined/);
+  });
+
+  it("runCli exits 2 on usage errors, 0 on help", async () => {
+    const usageErr = await runCaptured(["frobnicate"], {});
+    expect(usageErr.exitCode).toBe(2);
+    expect(usageErr.stderr).toContain("Unknown command 'frobnicate'");
+    expect(usageErr.stdout).toBe("");
+
+    const badDuration = await runCaptured(["status", "--stale-after", "nope"], {});
+    expect(badDuration.exitCode).toBe(2);
+    expect(badDuration.stderr).toContain("Invalid --stale-after duration");
+
+    const help = await runCaptured(["claim", "--help"], {});
+    expect(help.exitCode).toBe(0);
+    expect(help.stdout).toContain("Usage: sdo claim");
+    expect(help.stderr).toBe("");
+  });
+});

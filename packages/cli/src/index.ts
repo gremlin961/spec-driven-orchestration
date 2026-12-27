@@ -1,0 +1,179 @@
+import type {
+  ChangeId,
+  ContractHash,
+  DependencyGraphResult,
+  SdoDiagnostic,
+} from "@sdo/core";
+import type {
+  CommandRunner,
+  DerivedPortfolioState,
+  ForgeAdapter,
+} from "@sdo/forge";
+import { execCommandRunner } from "@sdo/forge";
+import type {
+  ConflictReport,
+  PortfolioSnapshot,
+} from "@sdo/conflicts";
+import { getHelpText, parseArgs } from "./args.js";
+import type { CommandContext } from "./context.js";
+import {
+  defaultAdapterFactory,
+  loadRepoPortfolio as loadRepoPortfolioImpl,
+} from "./loader.js";
+import { runGraphCommand } from "./commands/graph.js";
+import { runStatusCommand } from "./commands/status.js";
+import { runReadyCommand } from "./commands/ready.js";
+import { runConflictsCommand } from "./commands/conflicts.js";
+import { runCheckCommand } from "./commands/check.js";
+import { runClaimCommand } from "./commands/claim.js";
+import { runBriefCommand } from "./commands/brief.js";
+
+export interface LoadedRepoPortfolio {
+  baseRef: string; // e.g., "origin/main" | "main" | "HEAD"
+  forgeAvailable: boolean;
+  offlineReason?: string;
+  snapshot: PortfolioSnapshot;
+  graph: DependencyGraphResult;
+  conflicts: ConflictReport;
+  state: DerivedPortfolioState;
+}
+
+export interface LoadRepoPortfolioOptions {
+  cwd: string;
+  offline?: boolean;
+  staleAfterMs?: number;
+  orphanGraceMs?: number;
+  targetChange?: ChangeId;
+  now?: Date;
+  adapter?: ForgeAdapter;
+  runner?: CommandRunner;
+}
+
+export function loadRepoPortfolio(
+  options: LoadRepoPortfolioOptions,
+): Promise<LoadedRepoPortfolio> {
+  return loadRepoPortfolioImpl(options);
+}
+
+export interface CliDependencies {
+  cwd?: string;
+  now?: () => Date;
+  stdout?: (chunk: string) => void;
+  stderr?: (chunk: string) => void;
+  adapterFactory?: (options: {
+    cwd: string;
+    offline: boolean;
+    runner: CommandRunner;
+  }) => Promise<{ adapter: ForgeAdapter; offlineReason?: string }>;
+  runner?: CommandRunner;
+}
+
+export async function runCli(
+  argv: readonly string[],
+  deps: CliDependencies = {},
+): Promise<number> {
+  const stdout =
+    deps.stdout ??
+    ((chunk: string): void => {
+      process.stdout.write(chunk);
+    });
+  const stderr =
+    deps.stderr ??
+    ((chunk: string): void => {
+      process.stderr.write(chunk);
+    });
+
+  const parsed = parseArgs(argv);
+  if (parsed.kind === "help") {
+    stdout(getHelpText(parsed.command));
+    return 0;
+  }
+  if (parsed.kind === "error") {
+    stderr(`sdo: ${parsed.message}\n`);
+    stderr("Run 'sdo --help' for usage.\n");
+    return 2;
+  }
+
+  const ctx: CommandContext = {
+    cwd: deps.cwd ?? process.cwd(),
+    now: deps.now ? deps.now() : new Date(),
+    runner: deps.runner ?? execCommandRunner,
+    stdout,
+    stderr,
+    adapterFactory: deps.adapterFactory ?? defaultAdapterFactory,
+  };
+
+  try {
+    const command = parsed.command;
+    switch (command.command) {
+      case "graph":
+        return await runGraphCommand(command, ctx);
+      case "status":
+        return await runStatusCommand(command, ctx);
+      case "ready":
+        return await runReadyCommand(command, ctx);
+      case "conflicts":
+        return await runConflictsCommand(command, ctx);
+      case "check":
+        return await runCheckCommand(command, ctx);
+      case "claim":
+        return await runClaimCommand(command, ctx);
+      case "brief":
+        return await runBriefCommand(command, ctx);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    stderr(`sdo: ${message}\n`);
+    return 2;
+  }
+}
+
+// Stable JSON payload types for commands
+export interface BriefPayload {
+  change: ChangeId;
+  source: string;
+  goal: string;
+  artifactPaths: {
+    proposal: string;
+    coordination: string;
+    design: string;
+    tasks: string;
+    specs: string[];
+  };
+  dependencies: Array<{
+    change: ChangeId;
+    mode: "hard" | "contract";
+    reason: string;
+    satisfied: boolean;
+    interfaceContracts: string | null;
+    contractHash?: ContractHash;
+  }>;
+  sharedSurfaces: string[];
+  warnings: string[];
+  verifyCommand: string;
+}
+
+export interface CheckPayload {
+  ok: boolean;
+  forgeAvailable: boolean;
+  offlineReason?: string;
+  dagValid: boolean;
+  openspecValid: boolean;
+  conflictErrors: number;
+  conflictWarnings: number;
+  reconcileGateBlocked: ChangeId[];
+  diagnostics: SdoDiagnostic[];
+  conflicts: ConflictReport;
+}
+
+export interface ClaimPayload {
+  ok: boolean;
+  dryRun: boolean;
+  change: ChangeId;
+  branch: string;
+  prNumber?: number;
+  prUrl?: string;
+  headSha?: string;
+  upstreamContracts: Record<ChangeId, ContractHash>;
+  error?: string;
+}
