@@ -1,7 +1,7 @@
 ## 1. Shortener Route Implementation
 
-- [ ] 1.1 Implement `createShortenerRoutes` in `dummy_app/src/shortener.ts` covering `POST /api/links`, `GET /api/links`, `GET /r/:code` (with `AnalyticsStore.recordClick`), and `DELETE /api/links/:code`, and verify URL/custom-code validation and error codes
-- [ ] 1.2 Add unit and HTTP tests in `dummy_app/src/shortener.test.ts` covering creation, auto-generated codes, custom codes, duplicates (`409`), invalid URLs (`400`), `302` redirect + click capture, listing, and deletion (`204`/`404`)
+- [x] 1.1 Implement `createShortenerRoutes` in `dummy_app/src/shortener.ts` covering `POST /api/links`, `GET /api/links`, `GET /r/:code` (with `AnalyticsStore.recordClick`), and `DELETE /api/links/:code`, and verify URL/custom-code validation and error codes
+- [x] 1.2 Add unit and HTTP tests in `dummy_app/src/shortener.test.ts` covering creation, auto-generated codes, custom codes, duplicates (`409`), invalid URLs (`400`), `302` redirect + click capture, listing, and deletion (`204`/`404`)
 
 ## 2. Reconciliation & Archive
 
