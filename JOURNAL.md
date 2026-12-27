@@ -1,5 +1,19 @@
 # JOURNAL.md
 
+## 2026-12-27 — Wave 4B Implementation: `sdo-mcp-server` (`@sdo/mcp`, PR #12)
+
+- **Delivered:**
+  - New `@sdo/mcp` workspace package (`packages/mcp/`) depending only on `@sdo/cli`, `@sdo/core`, `@sdo/forge`, `@sdo/conflicts` (`workspace:*`) and `zod` (`^3.24.0`), with `sdo-mcp` bin (`dist/bin.js`) and root `pnpm sdo-mcp` script; tsconfig `paths` + Vitest aliases and pre-building build script keep `rm -rf packages/*/dist && pnpm verify` green from a clean checkout.
+  - Zero-dependency newline-delimited JSON-RPC 2.0 MCP stdio server (`protocol.ts`) implementing `initialize` (echoing supported `2025-03-26` / `2024-11-05` protocol versions, defaulting to `2025-03-26`), silent `notifications/initialized`, `ping`, `tools/list`, and `tools/call`, with `-32700`/`-32601`/`-32602` errors, chunked/CRLF/trailing-line buffering over `PassThrough` streams, and strict JSON-only `stdout`.
+  - Seven Zod-validated MCP tools (`tools.ts`) delegating in-process to `@sdo/cli` `runCli` with JSON `content` + matching `structuredContent`, `isError: true` on non-zero CLI gate exits, offline degradation preserved, and `sdo_claim` safe-by-default `dryRun: true` (live atomic lease push + Draft PR only on explicit `dryRun: false`).
+  - Locked programmatic exports from `packages/mcp/src/index.ts`: `SDO_MCP_TOOLS`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`, `createSdoMcpServer`, `startStdioServer`, and all `Mcp`/`JsonRpc`/`SdoMcpServer` interfaces; executable `src/bin.ts` (`#!/usr/bin/env node`).
+  - 32 Vitest tests (`tools.test.ts`, `protocol.test.ts`) covering all 7 tools, validation errors, offline mode, `sdo_claim` dry-run default vs. explicit live claim/already-claimed/offline failure, handshake/tool discovery, chunked `PassThrough` stdio, notifications, and protocol errors.
+  - Updated `README.md` (MCP quickstart, client config, tool table), `STATE.md`, and `JOURNAL.md`; archived `sdo-mcp-server` into `openspec/specs/sdo-mcp/spec.md`.
+- **Lessons:**
+  - `sdo graph --mermaid` prints the offline notice to stdout in human mode, so non-JSON tool output is surfaced as raw text plus `{ output }` structuredContent rather than parsed JSON; JSON-mode read tools remain pure JSON.
+  - `tools.ts` validates `.strict()` arguments with Zod and returns structured `isError: true` diagnostics, while `protocol.ts` reserves JSON-RPC `-32602` for malformed `tools/call` params/unknown tools and keeps notifications response-free.
+  - `zod` schemas with `.default(...)` (for `sdo_claim` `dryRun`) require `z.ZodTypeAny` + `z.infer` in validation helpers because input/output types differ.
+
 ## 2026-12-27 — Wave 4A Implementation: `sdo-orchestration-skills` (PR #11)
 
 - **Delivered:**

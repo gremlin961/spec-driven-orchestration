@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@sdo/cli": ["../cli/src/index.ts"],
+      "@sdo/core": ["../core/src/index.ts"],
+      "@sdo/forge": ["../forge/src/index.ts"],
+      "@sdo/conflicts": ["../conflicts/src/index.ts"]
+    },
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}
