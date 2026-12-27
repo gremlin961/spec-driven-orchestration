@@ -1,0 +1,12 @@
+version: 1
+portfolio: v0-post-wedge
+lane: feature
+depends_on:
+  - change: sdo-cli-and-execute-skill
+    mode: hard
+    reason: "Skills invoke the 7 sdo CLI commands and compose alongside skills/sdo-execute/SKILL.md"
+shared_surfaces:
+  - "README.md"
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []
