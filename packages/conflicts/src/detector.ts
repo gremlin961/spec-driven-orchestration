@@ -466,12 +466,16 @@ export function detectPortfolioConflicts(input: DetectConflictsInput): ConflictR
   let selected = collected;
   if (input.targetChange !== undefined) {
     const targetChange = input.targetChange;
-    selected = collected.filter(
-      (item) =>
+    selected = collected.filter((item) => {
+      if (item.reconcileChange !== undefined) {
+        return item.reconcileChange === targetChange;
+      }
+      return (
         item.finding.changes.includes(targetChange) ||
         item.finding.upstreamChange === targetChange ||
-        item.finding.provenance.some((ref) => ref.change === targetChange),
-    );
+        item.finding.provenance.some((ref) => ref.change === targetChange)
+      );
+    });
   }
 
   const findings = selected.map((item) => item.finding);

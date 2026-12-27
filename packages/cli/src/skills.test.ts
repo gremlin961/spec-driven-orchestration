@@ -18,6 +18,7 @@ const VALID_SUBCOMMANDS = new Set([
   "conflicts",
   "check",
   "claim",
+  "takeover",
   "brief",
 ]);
 

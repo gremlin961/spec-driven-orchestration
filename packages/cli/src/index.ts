@@ -14,7 +14,7 @@ import type {
   ConflictReport,
   PortfolioSnapshot,
 } from "@sdo/conflicts";
-import { getHelpText, parseArgs } from "./args.js";
+import { getHelpText, parseArgs, type TakeoverMode } from "./args.js";
 import type { CommandContext } from "./context.js";
 import {
   defaultAdapterFactory,
@@ -26,7 +26,10 @@ import { runReadyCommand } from "./commands/ready.js";
 import { runConflictsCommand } from "./commands/conflicts.js";
 import { runCheckCommand } from "./commands/check.js";
 import { runClaimCommand } from "./commands/claim.js";
+import { runTakeoverCommand } from "./commands/takeover.js";
 import { runBriefCommand } from "./commands/brief.js";
+
+export type { TakeoverMode };
 
 export interface LoadedRepoPortfolio {
   baseRef: string; // e.g., "origin/main" | "main" | "HEAD"
@@ -119,6 +122,8 @@ export async function runCli(
         return await runCheckCommand(command, ctx);
       case "claim":
         return await runClaimCommand(command, ctx);
+      case "takeover":
+        return await runTakeoverCommand(command, ctx);
       case "brief":
         return await runBriefCommand(command, ctx);
     }
@@ -172,6 +177,32 @@ export interface ClaimPayload {
   dryRun: boolean;
   change: ChangeId;
   branch: string;
+  prNumber?: number;
+  prUrl?: string;
+  headSha?: string;
+  upstreamContracts: Record<ChangeId, ContractHash>;
+  error?: string;
+}
+
+export interface PreviousLeaseSummary {
+  health: "active" | "stale" | "orphaned";
+  owner: string;
+  harness?: string;
+  agentId?: string;
+  prNumber?: number;
+  prUrl?: string;
+  expectedHeadSha: string;
+  lastCommitAt: string;
+}
+
+export interface TakeoverPayload {
+  ok: boolean;
+  dryRun: boolean;
+  change: ChangeId;
+  mode: TakeoverMode;
+  branch: string;
+  previousLease?: PreviousLeaseSummary;
+  closedPrNumber?: number;
   prNumber?: number;
   prUrl?: string;
   headSha?: string;

@@ -14,8 +14,8 @@
   - `@sdo/conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
   - `@sdo/forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
   - `@sdo/cli` (`packages/cli/`) — the `sdo` binary and programmatic `loadRepoPortfolio` / `runCli` exports.
-  - `@sdo/mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing the seven SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
-- **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and `pnpm sdo check --ci` on pull requests and pushes to `main`.
+  - `@sdo/mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all eight SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
+- **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and change-scoped online `pnpm sdo check <change> --ci` on SDO pull requests (including `ready_for_review` transitions, failing closed if forge access is unavailable) plus `--ci --offline` on `push` to `main`. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` to prevent post-green-check TOCTOU merges.
 
 ## CLI Quickstart
 
@@ -33,8 +33,9 @@ pnpm sdo ready [--include-stale] [--json] [--offline]
 pnpm sdo conflicts [change] [--json] [--offline]
 pnpm sdo check [change] [--ci] [--json] [--offline]
 
-# Lease acquisition and handoff
+# Lease acquisition, operator-gated takeover, and handoff
 pnpm sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]
+pnpm sdo takeover <change> [--mode resume|reset] [--stale-after 24h] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]
 pnpm sdo brief <change> [--json] [--offline]
 ```
 
@@ -88,8 +89,9 @@ Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
 | `sdo_check` | `{ cwd?, change?, ci?, offline? }` | `sdo check [change] [--ci] [--json] [--offline]` |
 | `sdo_brief` | `{ cwd?, change, offline? }` | `sdo brief <change> [--json] [--offline]` |
 | `sdo_claim` | `{ cwd?, change, harness?, agent?, dryRun? }` | `sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]` |
+| `sdo_takeover` | `{ cwd?, change, mode?, staleAfter?, force?, harness?, agent?, reason?, dryRun? }` | `sdo takeover <change> [--mode resume|reset] [--stale-after <duration>] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]` |
 
-Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim` defaults `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch or open a Draft PR. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@sdo/mcp`.
+Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim` and `sdo_takeover` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, or open a Draft PR. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@sdo/mcp`.
 
 ## Key Documentation
 - [AGENTS.md](AGENTS.md) — Agent workflow rules and product invariants

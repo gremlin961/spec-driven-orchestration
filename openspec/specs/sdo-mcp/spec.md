@@ -10,14 +10,14 @@ The `@sdo/mcp` server SHALL implement stateless MCP over newline-delimited JSON-
 
 #### Scenario: Client completes MCP initialize handshake and lists tools
 - **WHEN** an MCP client sends JSON-RPC requests for `initialize`, `notifications/initialized`, and `tools/list`
-- **THEN** the server responds to `initialize` with `protocolVersion`, `serverInfo` (`name: "@sdo/mcp"`), and `capabilities: { tools: {} }`, sends no response to the `notifications/initialized` notification, and returns all 7 SDO tool definitions with valid JSON Schema `inputSchema` objects for `tools/list`
+- **THEN** the server responds to `initialize` with `protocolVersion`, `serverInfo` (`name: "@sdo/mcp"`), and `capabilities: { tools: {} }`, sends no response to the `notifications/initialized` notification, and returns all 8 SDO tool definitions with valid JSON Schema `inputSchema` objects for `tools/list`
 
 #### Scenario: Unknown method or malformed JSON returns standard JSON-RPC error
 - **WHEN** the server receives malformed JSON or an unsupported JSON-RPC method name
 - **THEN** it returns a JSON-RPC error response with code `-32700` (Parse error) or `-32601` (Method not found) and keeps the stdio stream alive for subsequent requests
 
-### Requirement: Seven structured SDO MCP tools matching CLI semantics
-The `@sdo/mcp` server SHALL expose `sdo_graph`, `sdo_status`, `sdo_ready`, `sdo_conflicts`, `sdo_check`, `sdo_brief`, and `sdo_claim` delegating to the same stateless core/CLI pipeline and returning deterministic JSON payloads.
+### Requirement: Structured SDO MCP tools matching CLI semantics
+The `@sdo/mcp` server SHALL expose `sdo_graph`, `sdo_status`, `sdo_ready`, `sdo_conflicts`, `sdo_check`, `sdo_brief`, `sdo_claim`, and `sdo_takeover` delegating to the same stateless core/CLI pipeline and returning deterministic JSON payloads.
 
 #### Scenario: Read tools return structured JSON content and preserve offline degradation
 - **WHEN** a client calls `sdo_status`, `sdo_graph`, `sdo_ready`, `sdo_conflicts`, `sdo_check`, or `sdo_brief` with `offline: true` (or when forge access is unavailable)
@@ -37,3 +37,14 @@ The `@sdo/mcp` server SHALL expose `sdo_graph`, `sdo_status`, `sdo_ready`, `sdo_
 #### Scenario: Calling `sdo_claim` with explicit `dryRun: false` performs live atomic claim
 - **WHEN** a client calls `sdo_claim` with `{ change: "example-change", harness: "mcp-agent", agent: "bot-1", dryRun: false }`
 - **THEN** the server delegates to live `sdo claim` atomic lease acquisition and returns the lease receipt (or `isError: true` if offline, not ready, or already claimed)
+
+### Requirement: Safe-by-default `sdo_takeover` MCP guardrail
+`sdo_takeover` SHALL default `dryRun` to `true` so agents invoking MCP tools cannot reclaim, resume, or reset another actor's lease branch or PR accidentally without explicit operator-authorized opt-in (`dryRun: false`).
+
+#### Scenario: Calling `sdo_takeover` without `dryRun` performs a dry-run validation only
+- **WHEN** a client calls `sdo_takeover` with `{ change: "example-change" }` (omitting `dryRun`)
+- **THEN** the server executes `sdo takeover example-change --dry-run --json`, performs zero Git pushes or PR mutations, and returns the takeover dry-run receipt with `dryRun: true`
+
+#### Scenario: Calling `sdo_takeover` with explicit `dryRun: false` delegates to live CAS takeover
+- **WHEN** a client calls `sdo_takeover` with `{ change: "example-change", mode: "resume", harness: "mcp-agent", agent: "bot-2", dryRun: false }`
+- **THEN** the server delegates to live `sdo takeover` and returns the structured takeover receipt (or `isError: true` if offline, active without `force: true`, or CAS-mismatched)

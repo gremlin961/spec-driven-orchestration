@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { SdoPrMeta } from "@sdo/core";
 import {
   execCommandRunner,
   type CommandResult,
@@ -357,6 +358,13 @@ export interface MockForgeAdapterOptions {
   ) => string | null | undefined | Promise<string | null | undefined>;
   pushLease?: (branch: string, localRef: string) => Promise<LeasePushResult> | LeasePushResult;
   pushResult?: LeasePushResult;
+  pushExpectedResult?:
+    | LeasePushResult
+    | ((branch: string, localRef: string, expectedRemoteSha: string) => Promise<LeasePushResult> | LeasePushResult);
+  deleteExpectedResult?:
+    | { ok: true; branch: string }
+    | { ok: false; reason: "cas-mismatch" | "git-error"; message: string }
+    | ((branch: string, expectedRemoteSha: string) => Promise<{ ok: true; branch: string } | { ok: false; reason: "cas-mismatch" | "git-error"; message: string }> | { ok: true; branch: string } | { ok: false; reason: "cas-mismatch" | "git-error"; message: string });
   createPrResult?:
     | PullRequestSummary
     | ((input: CreatePrInput) => PullRequestSummary);
@@ -371,11 +379,25 @@ export class MockForgeAdapter implements ForgeAdapter {
   private readonly readFileHandler: MockForgeAdapterOptions["readFile"];
   private readonly pushLeaseHandler: MockForgeAdapterOptions["pushLease"];
   private readonly pushResult: LeasePushResult | undefined;
+  private readonly pushExpectedHandler: MockForgeAdapterOptions["pushExpectedResult"];
+  private readonly deleteExpectedHandler: MockForgeAdapterOptions["deleteExpectedResult"];
   private readonly createPrResult: MockForgeAdapterOptions["createPrResult"];
   private readonly cwd: string | undefined;
 
   readonly createdPrs: CreatePrInput[] = [];
   readonly pushes: Array<{ branch: string; localRef: string }> = [];
+  readonly expectedPushes: Array<{
+    branch: string;
+    localRef: string;
+    expectedRemoteSha: string;
+  }> = [];
+  readonly expectedDeletes: Array<{
+    branch: string;
+    expectedRemoteSha: string;
+  }> = [];
+  readonly trailerUpdates: Array<{ prId: string; meta: SdoPrMeta }> = [];
+  readonly prComments: Array<{ prId: string; body: string }> = [];
+  readonly closedPrs: Array<{ prId: string; comment?: string }> = [];
   readonly changedFileCalls: Array<{ prId: string; pathPrefix?: string }> = [];
   readonly readCalls: Array<{ ref: string; filePath: string }> = [];
 
@@ -389,6 +411,8 @@ export class MockForgeAdapter implements ForgeAdapter {
     this.readFileHandler = options.readFile;
     this.pushLeaseHandler = options.pushLease;
     this.pushResult = options.pushResult;
+    this.pushExpectedHandler = options.pushExpectedResult;
+    this.deleteExpectedHandler = options.deleteExpectedResult;
     this.createPrResult = options.createPrResult;
   }
 
@@ -453,6 +477,35 @@ export class MockForgeAdapter implements ForgeAdapter {
     return { ok: true, branch, headSha: "test-head-sha" };
   }
 
+  async pushBranchWithExpectedSha(
+    branch: string,
+    localRef: string,
+    expectedRemoteSha: string,
+  ): Promise<LeasePushResult> {
+    this.expectedPushes.push({ branch, localRef, expectedRemoteSha });
+    if (typeof this.pushExpectedHandler === "function") {
+      return this.pushExpectedHandler(branch, localRef, expectedRemoteSha);
+    }
+    if (this.pushExpectedHandler !== undefined) {
+      return this.pushExpectedHandler;
+    }
+    return { ok: true, branch, headSha: "takeover-head-sha" };
+  }
+
+  async deleteRemoteBranchWithExpectedSha(
+    branch: string,
+    expectedRemoteSha: string,
+  ) {
+    this.expectedDeletes.push({ branch, expectedRemoteSha });
+    if (typeof this.deleteExpectedHandler === "function") {
+      return this.deleteExpectedHandler(branch, expectedRemoteSha);
+    }
+    if (this.deleteExpectedHandler !== undefined) {
+      return this.deleteExpectedHandler;
+    }
+    return { ok: true as const, branch };
+  }
+
   async createDraftPullRequest(
     input: CreatePrInput,
   ): Promise<PullRequestSummary> {
@@ -475,8 +528,19 @@ export class MockForgeAdapter implements ForgeAdapter {
     });
   }
 
-  async updatePullRequestTrailer(): Promise<void> {
-    // Not used by CLI tests.
+  async updatePullRequestTrailer(prId: string, meta: SdoPrMeta): Promise<void> {
+    this.trailerUpdates.push({ prId, meta });
+  }
+
+  async commentOnPullRequest(prId: string, body: string): Promise<void> {
+    this.prComments.push({ prId, body });
+  }
+
+  async closePullRequest(prId: string, comment?: string): Promise<void> {
+    this.closedPrs.push({
+      prId,
+      ...(comment !== undefined ? { comment } : {}),
+    });
   }
 }
 

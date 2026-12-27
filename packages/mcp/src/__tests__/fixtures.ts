@@ -168,6 +168,8 @@ export function addMainChange(
 
 export interface MockForgeAdapterOptions {
   availability?: "online" | "offline";
+  pullRequests?: PullRequestSummary[];
+  remoteLeaseBranches?: RemoteBranchRef[];
   pushResult?: LeasePushResult;
   pushLease?: (
     branch: string,
@@ -177,19 +179,34 @@ export interface MockForgeAdapterOptions {
 
 export class MockForgeAdapter implements ForgeAdapter {
   readonly availability: "online" | "offline";
+  readonly pullRequests: PullRequestSummary[];
+  readonly remoteLeaseBranches: RemoteBranchRef[];
   readonly pushes: Array<{ branch: string; localRef: string }> = [];
+  readonly expectedPushes: Array<{
+    branch: string;
+    localRef: string;
+    expectedRemoteSha: string;
+  }> = [];
+  readonly expectedDeletes: Array<{
+    branch: string;
+    expectedRemoteSha: string;
+  }> = [];
   readonly createdPrs: CreatePrInput[] = [];
+  readonly prComments: Array<{ prId: string; body: string }> = [];
+  readonly closedPrs: Array<{ prId: string; comment?: string }> = [];
   private readonly pushResult: LeasePushResult | undefined;
   private readonly pushLeaseHandler: MockForgeAdapterOptions["pushLease"];
 
   constructor(options: MockForgeAdapterOptions = {}) {
     this.availability = options.availability ?? "online";
+    this.pullRequests = options.pullRequests ?? [];
+    this.remoteLeaseBranches = options.remoteLeaseBranches ?? [];
     this.pushResult = options.pushResult;
     this.pushLeaseHandler = options.pushLease;
   }
 
   async listOpenPullRequests(): Promise<PullRequestSummary[]> {
-    return [];
+    return [...this.pullRequests];
   }
 
   async getPullRequestChangedFiles(): Promise<string[]> {
@@ -200,8 +217,9 @@ export class MockForgeAdapter implements ForgeAdapter {
     return null;
   }
 
-  async listRemoteLeaseBranches(): Promise<RemoteBranchRef[]> {
-    return [];
+  async listRemoteLeaseBranches(prefix?: string): Promise<RemoteBranchRef[]> {
+    const normalized = prefix ?? "sdo/impl/";
+    return this.remoteLeaseBranches.filter((b) => b.name.startsWith(normalized));
   }
 
   async pushLeaseBranchAtomically(
@@ -216,6 +234,23 @@ export class MockForgeAdapter implements ForgeAdapter {
       return this.pushResult;
     }
     return { ok: true, branch, headSha: "mock-head-sha" };
+  }
+
+  async pushBranchWithExpectedSha(
+    branch: string,
+    localRef: string,
+    expectedRemoteSha: string,
+  ): Promise<LeasePushResult> {
+    this.expectedPushes.push({ branch, localRef, expectedRemoteSha });
+    return { ok: true, branch, headSha: "mock-takeover-sha" };
+  }
+
+  async deleteRemoteBranchWithExpectedSha(
+    branch: string,
+    expectedRemoteSha: string,
+  ) {
+    this.expectedDeletes.push({ branch, expectedRemoteSha });
+    return { ok: true as const, branch };
   }
 
   async createDraftPullRequest(
@@ -240,7 +275,18 @@ export class MockForgeAdapter implements ForgeAdapter {
   }
 
   async updatePullRequestTrailer(): Promise<void> {
-    // Not used in these tests.
+    // Recorded when needed.
+  }
+
+  async commentOnPullRequest(prId: string, body: string): Promise<void> {
+    this.prComments.push({ prId, body });
+  }
+
+  async closePullRequest(prId: string, comment?: string): Promise<void> {
+    this.closedPrs.push({
+      prId,
+      ...(comment !== undefined ? { comment } : {}),
+    });
   }
 }
 

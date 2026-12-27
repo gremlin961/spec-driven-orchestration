@@ -36,7 +36,7 @@ function parseResponses(output: string): JsonRpcResponse[] {
 }
 
 describe("JSON-RPC 2.0 MCP protocol handshake and tool discovery", () => {
-  it("completes initialize handshake and lists all 7 tools", async () => {
+  it("completes initialize handshake and lists all 8 tools", async () => {
     const server = createSdoMcpServer();
     expect(server.name).toBe("@sdo/mcp");
     expect(server.version.length).toBeGreaterThan(0);
@@ -87,7 +87,7 @@ describe("JSON-RPC 2.0 MCP protocol handshake and tool discovery", () => {
         inputSchema: Record<string, unknown>;
       }>;
     };
-    expect(result.tools).toHaveLength(7);
+    expect(result.tools).toHaveLength(8);
     expect(result.tools.map((tool) => tool.name)).toEqual(
       SDO_MCP_TOOLS.map((tool) => tool.name),
     );
@@ -329,7 +329,7 @@ describe("startStdioServer over PassThrough streams", () => {
     const toolsResult = responses[2]!.result as {
       tools: Array<{ name: string }>;
     };
-    expect(toolsResult.tools).toHaveLength(7);
+    expect(toolsResult.tools).toHaveLength(8);
     const callResult = responses[3]!.result as McpToolCallResult;
     expect(callResult.isError).toBeUndefined();
     const parsedCall: unknown = JSON.parse(callResult.content[0]!.text);

@@ -608,4 +608,136 @@ describe("GitHubForgeAdapter lease branches and mutations", () => {
     expect(stdin).toContain("change: auth-v2");
     expect(stdin).toContain("harness: codex");
   });
+
+  it("pushes a lease branch with expected SHA via CAS and aborts on mismatch", async () => {
+    const staleSha = "a".repeat(40);
+    const newSha = "b".repeat(40);
+    const { runner: okRunner, calls: okCalls } = makeRunner((call) => {
+      if (call.cmd === "git" && call.args[0] === "push") {
+        return { stdout: "", stderr: "", exitCode: 0 };
+      }
+      if (call.cmd === "git" && call.args[0] === "rev-parse") {
+        return { stdout: `${newSha}\n`, stderr: "", exitCode: 0 };
+      }
+      throw new Error("unexpected call");
+    });
+    const okAdapter = new GitHubForgeAdapter({
+      cwd: "/repo",
+      repo: "o/r",
+      runner: okRunner,
+    });
+    const okResult = await okAdapter.pushBranchWithExpectedSha(
+      "sdo/impl/auth-v2",
+      "refs/heads/sdo/impl/auth-v2",
+      staleSha,
+    );
+    expect(okResult).toEqual({
+      ok: true,
+      branch: "sdo/impl/auth-v2",
+      headSha: newSha,
+    });
+    expect(okCalls[0]?.args).toEqual([
+      "push",
+      `--force-with-lease=refs/heads/sdo/impl/auth-v2:${staleSha}`,
+      "origin",
+      "refs/heads/sdo/impl/auth-v2:refs/heads/sdo/impl/auth-v2",
+    ]);
+
+    const { runner: failRunner } = makeRunner(() => ({
+      stdout: "",
+      stderr: "! [rejected] sdo/impl/auth-v2 -> sdo/impl/auth-v2 (stale info)",
+      exitCode: 1,
+    }));
+    const failAdapter = new GitHubForgeAdapter({
+      cwd: "/repo",
+      repo: "o/r",
+      runner: failRunner,
+    });
+    const failResult = await failAdapter.pushBranchWithExpectedSha(
+      "sdo/impl/auth-v2",
+      "HEAD",
+      staleSha,
+    );
+    expect(failResult).toMatchObject({ ok: false, reason: "cas-mismatch" });
+  });
+
+  it("deletes a remote lease branch with expected SHA via CAS and detects mismatch", async () => {
+    const staleSha = "c".repeat(40);
+    const { runner: okRunner, calls: okCalls } = makeRunner(() => ({
+      stdout: "",
+      stderr: "",
+      exitCode: 0,
+    }));
+    const okAdapter = new GitHubForgeAdapter({
+      cwd: "/repo",
+      repo: "o/r",
+      runner: okRunner,
+    });
+    const okResult = await okAdapter.deleteRemoteBranchWithExpectedSha(
+      "sdo/impl/auth-v2",
+      staleSha,
+    );
+    expect(okResult).toEqual({ ok: true, branch: "sdo/impl/auth-v2" });
+    expect(okCalls[0]?.args).toEqual([
+      "push",
+      `--force-with-lease=refs/heads/sdo/impl/auth-v2:${staleSha}`,
+      "origin",
+      ":refs/heads/sdo/impl/auth-v2",
+    ]);
+
+    const { runner: mismatchRunner } = makeRunner(() => ({
+      stdout: "",
+      stderr: "error: failed to push some refs (stale info)",
+      exitCode: 1,
+    }));
+    const mismatchAdapter = new GitHubForgeAdapter({
+      cwd: "/repo",
+      repo: "o/r",
+      runner: mismatchRunner,
+    });
+    const mismatch = await mismatchAdapter.deleteRemoteBranchWithExpectedSha(
+      "sdo/impl/auth-v2",
+      staleSha,
+    );
+    expect(mismatch).toMatchObject({ ok: false, reason: "cas-mismatch" });
+  });
+
+  it("posts handoff comments and closes PRs without --delete-branch while tolerating already-closed PRs", async () => {
+    const { runner, calls } = makeRunner((call) => {
+      if (call.cmd === "gh" && call.args[0] === "pr" && call.args[1] === "comment") {
+        return { stdout: "", stderr: "", exitCode: 0 };
+      }
+      if (call.cmd === "gh" && call.args[0] === "pr" && call.args[1] === "close") {
+        if (call.args[2] === "99") {
+          return {
+            stdout: "",
+            stderr: "Pull request #99 is already closed",
+            exitCode: 1,
+          };
+        }
+        return { stdout: "", stderr: "", exitCode: 0 };
+      }
+      throw new Error("unexpected call");
+    });
+    const adapter = new GitHubForgeAdapter({
+      cwd: "/repo",
+      repo: "o/r",
+      runner,
+    });
+
+    await adapter.commentOnPullRequest("12", "Handoff note");
+    await adapter.closePullRequest("12", "Closing stale PR");
+    await expect(adapter.closePullRequest("99")).resolves.toBeUndefined();
+
+    expect(calls[0]?.args).toEqual(["pr", "comment", "12", "--body-file", "-"]);
+    expect(calls[0]?.options?.stdin).toBe("Handoff note");
+    expect(calls[1]?.args).toEqual([
+      "pr",
+      "close",
+      "12",
+      "--comment",
+      "Closing stale PR",
+    ]);
+    expect(calls[1]?.args).not.toContain("--delete-branch");
+  });
 });

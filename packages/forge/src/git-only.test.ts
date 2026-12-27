@@ -53,6 +53,10 @@ describe("GitOnlyAdapter", () => {
         phase: "impl",
       }),
     ).rejects.toThrow(/offline/i);
+    await expect(
+      adapter.commentOnPullRequest("12", "note"),
+    ).rejects.toThrow(/offline/i);
+    await expect(adapter.closePullRequest("12")).rejects.toThrow(/offline/i);
     expect(calls).toHaveLength(0);
   });
 

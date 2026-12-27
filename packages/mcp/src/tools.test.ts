@@ -97,7 +97,7 @@ const SHARED_SPEC =
   "## ADDED Requirements\n\n### Requirement: Shared behavior\n\nThe system SHALL provide shared behavior.\n\n#### Scenario: Works\n- **WHEN** invoked\n- **THEN** it works\n";
 
 describe("SDO_MCP_TOOLS definitions", () => {
-  it("declares all 7 tools with valid JSON Schema object inputs", () => {
+  it("declares all 8 tools with valid JSON Schema object inputs", () => {
     expect(SDO_MCP_TOOLS.map((tool) => tool.name)).toEqual([
       "sdo_graph",
       "sdo_status",
@@ -106,6 +106,7 @@ describe("SDO_MCP_TOOLS definitions", () => {
       "sdo_check",
       "sdo_brief",
       "sdo_claim",
+      "sdo_takeover",
     ]);
     for (const tool of SDO_MCP_TOOLS) {
       expect(tool.description.length).toBeGreaterThan(0);
@@ -116,7 +117,7 @@ describe("SDO_MCP_TOOLS definitions", () => {
     }
   });
 
-  it("documents required change input and safe dryRun default on sdo_claim", () => {
+  it("documents required change input and safe dryRun default on sdo_claim and sdo_takeover", () => {
     const brief = SDO_MCP_TOOLS.find((tool) => tool.name === "sdo_brief")!;
     expect(brief.inputSchema["required"]).toEqual(["change"]);
 
@@ -133,6 +134,22 @@ describe("SDO_MCP_TOOLS definitions", () => {
     });
     expect(properties["harness"]?.["type"]).toBe("string");
     expect(properties["agent"]?.["type"]).toBe("string");
+
+    const takeover = SDO_MCP_TOOLS.find((tool) => tool.name === "sdo_takeover")!;
+    expect(takeover.inputSchema["required"]).toEqual(["change"]);
+    expect(takeover.description).toContain("dryRun");
+    const takeoverProps = takeover.inputSchema["properties"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(takeoverProps["dryRun"]).toMatchObject({
+      type: "boolean",
+      default: true,
+    });
+    expect(takeoverProps["mode"]).toMatchObject({
+      type: "string",
+      enum: ["resume", "reset"],
+    });
   });
 });
 
@@ -584,6 +601,99 @@ describe("sdo_claim tool", () => {
     expect(payload.ok).toBe(false);
     expect(payload.error).toContain("already claimed");
     expect(adapter.createdPrs).toEqual([]);
+  });
+});
+
+describe("sdo_takeover tool", () => {
+  it("defaults dryRun to true with zero Git or PR mutations on a stale lease", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "alpha-stale" });
+    const adapter = new MockForgeAdapter({
+      remoteLeaseBranches: [
+        {
+          name: "sdo/impl/alpha-stale",
+          headSha: "1".repeat(40),
+          lastCommitAt: "2026-12-24T00:00:00Z",
+        },
+      ],
+    });
+    const server = createServer({
+      cwd: repo.cwd,
+      adapterFactory: onlineAdapterFactory(adapter),
+    });
+
+    const result = await server.callTool("sdo_takeover", {
+      change: "alpha-stale",
+      harness: "mcp-agent",
+      agent: "bot-2",
+    });
+    expect(result.isError).toBeUndefined();
+    const payload = structured<{
+      ok: boolean;
+      dryRun: boolean;
+      mode: string;
+      change: string;
+    }>(result);
+    expect(payload.ok).toBe(true);
+    expect(payload.dryRun).toBe(true);
+    expect(payload.mode).toBe("reset");
+    expect(payload.change).toBe("alpha-stale");
+    expect(adapter.expectedDeletes).toEqual([]);
+    expect(adapter.expectedPushes).toEqual([]);
+    expect(adapter.createdPrs).toEqual([]);
+  });
+
+  it("performs live CAS reset takeover when dryRun: false is explicitly provided", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "alpha-orphan" });
+    const adapter = new MockForgeAdapter({
+      remoteLeaseBranches: [
+        {
+          name: "sdo/impl/alpha-orphan",
+          headSha: "2".repeat(40),
+          lastCommitAt: "2026-12-24T00:00:00Z",
+        },
+      ],
+    });
+    const server = createServer({
+      cwd: repo.cwd,
+      adapterFactory: onlineAdapterFactory(adapter),
+    });
+
+    const result = await server.callTool("sdo_takeover", {
+      change: "alpha-orphan",
+      mode: "reset",
+      harness: "mcp-agent",
+      agent: "bot-2",
+      reason: "orphaned branch",
+      dryRun: false,
+    });
+    expect(result.isError).toBeUndefined();
+    const payload = structured<{
+      ok: boolean;
+      dryRun: boolean;
+      mode: string;
+      prNumber?: number;
+    }>(result);
+    expect(payload.ok).toBe(true);
+    expect(payload.dryRun).toBe(false);
+    expect(payload.mode).toBe("reset");
+    expect(payload.prNumber).toBe(42);
+    expect(adapter.expectedDeletes).toEqual([
+      { branch: "sdo/impl/alpha-orphan", expectedRemoteSha: "2".repeat(40) },
+    ]);
+    expect(adapter.pushes).toHaveLength(1);
+    expect(adapter.createdPrs).toHaveLength(1);
+  });
+
+  it("validates mode enum and rejects unknown args", async () => {
+    const repo = committedRepo();
+    const server = createServer({ cwd: repo.cwd });
+    const badMode = await server.callTool("sdo_takeover", {
+      change: "alpha-orphan",
+      mode: "steal",
+    });
+    expect(badMode.isError).toBe(true);
   });
 });
 

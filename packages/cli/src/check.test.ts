@@ -422,6 +422,49 @@ describe("sdo check", () => {
     expect(human.stdout).toContain("Check: PASS (ci)");
   });
 
+  it("fails closed in online --ci mode when forge degrades offline without explicit --offline", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "alpha-ready" });
+    const offlineAdapter = new MockForgeAdapter({ availability: "offline" });
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--ci", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: async () => ({
+        adapter: offlineAdapter,
+        offlineReason: "gh auth missing",
+      }),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.forgeAvailable).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "FORGE_UNAVAILABLE_IN_CI",
+        severity: "error",
+      }),
+    );
+
+    // Explicit --offline in --ci mode remains allowed (e.g. push to main).
+    const explicitOffline = await runCaptured(
+      ["check", "--ci", "--offline", "--json"],
+      {
+        cwd: repo.cwd,
+        now: () => FIXED_NOW,
+        runner,
+        adapterFactory: async () => ({
+          adapter: offlineAdapter,
+          offlineReason: "explicit offline",
+        }),
+      },
+    );
+    expect(explicitOffline.exitCode).toBe(0);
+    expect(explicitOffline.json<CheckPayload>().ok).toBe(true);
+  });
+
   it("treats an invalid JSON item even on exit 0 as a failure", async () => {
     const repo = committedRepo();
     addMainChange(repo.cwd, { change: "alpha-ready" });

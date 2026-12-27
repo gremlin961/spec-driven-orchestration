@@ -62,3 +62,15 @@
 - PR matching prefers parsed `<!-- sdo:v1 ... -->` trailer `(change, phase)` and falls back to `SDO_BRANCH_PREFIXES` (`sdo/spec/`, `sdo/impl/`, `sdo/chore/`) branch names.
 - Lease health: `ageMs = now - lastCommitAt`; older than `staleAfterMs` (default 24h) → `"stale"`. Remote `sdo/impl/<change>` refs with no matching open Impl PR are `"orphaned"` past `orphanGraceMs` (default 10m) and block `ready_to_claim` with `"orphaned-lease"`. Never delete or close stale/orphaned leases automatically.
 - `contract` dependencies do not block parallel Draft implementation, but non-draft Impl PRs transition to `needs_reconcile` with `"contract-upstream-not-archived:<change>"` until upstream is archived on `main` and any `reconcileReasonsByChange` entries clear.
+
+## Operator-Gated Lease Takeover (`sdo takeover` / `sdo_takeover`)
+- **Two CAS-protected modes:**
+  - `--mode resume` (default for `stale` open Impl PRs): fetches `origin/sdo/impl/<change>`, checks out at `expectedHeadSha`, commits `chore(sdo): takeover <change> (resume)`, pushes with `--force-with-lease=refs/heads/sdo/impl/<change>:<expectedHeadSha>` (`pushBranchWithExpectedSha`), updates the PR `<!-- sdo:v1 ... -->` trailer, and posts a handoff audit comment. Aborts with `cas-mismatch` and zero PR mutations if the original actor pushed concurrently.
+  - `--mode reset` (default for `orphaned` remote branches, optional for `stale` PRs): executes `deleteRemoteBranchWithExpectedSha` **first** (so a concurrent push aborts before any PR is closed), comments on and closes the stale PR (if any, tolerating GitHub auto-close on branch deletion), then creates a fresh lease branch off `origin/main` and opens a replacement Draft PR.
+- **Guardrails:** Active leases (`ageMs <= staleAfterMs`) are refused unless `--force` is explicitly passed. In `@sdo/mcp`, `sdo_takeover` defaults `dryRun: true` just like `sdo_claim`.
+
+## CI Gate & Merge-Order Hardening
+- `.github/workflows/sdo-check.yml` MUST include `ready_for_review` in `on.pull_request.types` (`[opened, synchronize, reopened, ready_for_review]`) so transitioning a Draft PR to Ready for review always re-evaluates `RECONCILE_GATE_BLOCKED`.
+- On `pull_request` events for `sdo/{spec,impl,chore}/<change>` branches, CI runs online `pnpm sdo check <change> --ci`. Online `--ci` mode fails closed with `FORGE_UNAVAILABLE_IN_CI` if `ForgeAdapter` degrades offline, and `detectPortfolioConflicts` scopes downstream-owned `contract-drift`/`upstream-contract-archived` errors strictly to `reconcileChange` so downstream lag never deadlocks upstream PRs.
+- On `push` to `main` (and non-SDO branches), CI runs `pnpm sdo check --ci --offline` so committed DAG/OpenSpec health is checked without failing `main` due to open downstream Draft PRs.
+- **Required GitHub repository setting (TOCTOU protection):** Enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) in branch protection for `main` so a downstream PR with a green check cannot merge after an upstream contract amendment lands on `main`.

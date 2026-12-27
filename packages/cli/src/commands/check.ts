@@ -187,6 +187,14 @@ export async function runCheckCommand(
     });
   }
 
+  if (command.ci && !command.offline && !portfolio.forgeAvailable) {
+    diagnostics.push({
+      code: "FORGE_UNAVAILABLE_IN_CI",
+      severity: "error",
+      message: `Online CI check requires GitHub forge access, but forge degraded offline (${portfolio.offlineReason ?? "unavailable"}). Provide GH_TOKEN or explicitly pass --offline for committed-tree-only checks.`,
+    });
+  }
+
   const ok =
     dagValid &&
     openspecValid &&

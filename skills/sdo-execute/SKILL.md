@@ -15,7 +15,7 @@ Use this skill when a change's Phase 1 Spec PR is merged to `main` and you are r
 **Guardrails:**
 - Stay on `sdo/impl/<change-id>` in a fresh worktree off updated `origin/main`. Never work on another actor's branch.
 - **Never** force-push or delete another actor's `sdo/impl/*` branch, never rebase after the Draft PR is pushed (always `git fetch origin && git merge origin/main`), and never merge the PR yourself — the human merges.
-- `sdo claim` is the only way to acquire a lease. Do not reuse a stale/orphaned lease without explicit human approval; surface it with `sdo ready --include-stale` and `sdo status` instead.
+- `sdo claim` is the normal way to acquire a fresh lease. Do not reuse a stale/orphaned lease without explicit human approval; surface it with `sdo ready --include-stale` and `sdo status`, and only reclaim via operator-authorized `sdo takeover <change> --mode resume|reset`.
 - Do not mark the PR ready for review until every gate below passes, including the mandatory `contract` reconciliation gate.
 
 ## Step 1 — Pre-flight: confirm eligibility and read the brief

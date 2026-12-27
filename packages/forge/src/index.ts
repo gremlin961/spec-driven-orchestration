@@ -8,6 +8,7 @@ export {
   type ForgeAvailability,
   type GitOnlyAdapterOptions,
   type GitHubForgeAdapterOptions,
+  type LeaseDeleteResult,
   type LeasePushResult,
   type PullRequestSummary,
   type RemoteBranchRef,

@@ -29,7 +29,19 @@ export interface RemoteBranchRef {
 
 export type LeasePushResult =
   | { ok: true; branch: string; headSha: string }
-  | { ok: false; reason: "already-claimed" | "git-error"; message: string };
+  | {
+      ok: false;
+      reason: "already-claimed" | "cas-mismatch" | "git-error";
+      message: string;
+    };
+
+export type LeaseDeleteResult =
+  | { ok: true; branch: string }
+  | {
+      ok: false;
+      reason: "cas-mismatch" | "git-error";
+      message: string;
+    };
 
 export interface CreatePrInput {
   title: string;
@@ -46,8 +58,19 @@ export interface ForgeAdapter {
   readFileAtRef(ref: string, filePath: string): Promise<string | null>;
   listRemoteLeaseBranches(prefix?: string): Promise<RemoteBranchRef[]>;
   pushLeaseBranchAtomically(branch: string, localRef: string): Promise<LeasePushResult>;
+  pushBranchWithExpectedSha(
+    branch: string,
+    localRef: string,
+    expectedRemoteSha: string,
+  ): Promise<LeasePushResult>;
+  deleteRemoteBranchWithExpectedSha(
+    branch: string,
+    expectedRemoteSha: string,
+  ): Promise<LeaseDeleteResult>;
   createDraftPullRequest(input: CreatePrInput): Promise<PullRequestSummary>;
   updatePullRequestTrailer(prId: string, meta: SdoPrMeta): Promise<void>;
+  commentOnPullRequest(prId: string, body: string): Promise<void>;
+  closePullRequest(prId: string, comment?: string): Promise<void>;
 }
 
 export interface CommandResult {
@@ -167,4 +190,129 @@ export async function pushLeaseBranch(
   }
   const headSha = revResult.stdout.trim().split(/\s+/)[0] ?? "";
   return { ok: true, branch: normalizedBranch, headSha };
+}
+
+const CAS_REJECT_REGEX =
+  /stale info|already exists|non-fast-forward|fetch first|rejected|remote ref does not exist/;
+
+export async function pushLeaseBranchWithExpectedSha(
+  runner: CommandRunner,
+  cwd: string,
+  remote: string,
+  branch: string,
+  localRef: string,
+  expectedRemoteSha: string,
+): Promise<LeasePushResult> {
+  const normalizedBranch = branch.startsWith("refs/heads/")
+    ? branch.slice("refs/heads/".length)
+    : branch;
+  const trimmedExpectedSha = expectedRemoteSha.trim();
+  if (normalizedBranch.length === 0) {
+    return {
+      ok: false,
+      reason: "git-error",
+      message: "branch name must be non-empty",
+    };
+  }
+  if (trimmedExpectedSha.length === 0) {
+    return {
+      ok: false,
+      reason: "git-error",
+      message: "expectedRemoteSha must be non-empty",
+    };
+  }
+  const fullRef = `refs/heads/${normalizedBranch}`;
+  const pushResult = await runner(
+    "git",
+    [
+      "push",
+      `--force-with-lease=${fullRef}:${trimmedExpectedSha}`,
+      remote,
+      `${localRef}:${fullRef}`,
+    ],
+    { cwd },
+  );
+
+  if (pushResult.exitCode !== 0) {
+    const combined = `${pushResult.stderr}\n${pushResult.stdout}`.toLowerCase();
+    const casMismatch = CAS_REJECT_REGEX.test(combined);
+    const message =
+      pushResult.stderr.trim() ||
+      pushResult.stdout.trim() ||
+      `git push failed with exit code ${pushResult.exitCode}`;
+    return {
+      ok: false,
+      reason: casMismatch ? "cas-mismatch" : "git-error",
+      message,
+    };
+  }
+
+  const revResult = await runner("git", ["rev-parse", "--verify", localRef], {
+    cwd,
+  });
+  if (revResult.exitCode !== 0) {
+    return {
+      ok: false,
+      reason: "git-error",
+      message:
+        revResult.stderr.trim() ||
+        `unable to resolve local ref '${localRef}' after push`,
+    };
+  }
+  const headSha = revResult.stdout.trim().split(/\s+/)[0] ?? "";
+  return { ok: true, branch: normalizedBranch, headSha };
+}
+
+export async function deleteLeaseBranchWithExpectedSha(
+  runner: CommandRunner,
+  cwd: string,
+  remote: string,
+  branch: string,
+  expectedRemoteSha: string,
+): Promise<LeaseDeleteResult> {
+  const normalizedBranch = branch.startsWith("refs/heads/")
+    ? branch.slice("refs/heads/".length)
+    : branch;
+  const trimmedExpectedSha = expectedRemoteSha.trim();
+  if (normalizedBranch.length === 0) {
+    return {
+      ok: false,
+      reason: "git-error",
+      message: "branch name must be non-empty",
+    };
+  }
+  if (trimmedExpectedSha.length === 0) {
+    return {
+      ok: false,
+      reason: "git-error",
+      message: "expectedRemoteSha must be non-empty",
+    };
+  }
+  const fullRef = `refs/heads/${normalizedBranch}`;
+  const pushResult = await runner(
+    "git",
+    [
+      "push",
+      `--force-with-lease=${fullRef}:${trimmedExpectedSha}`,
+      remote,
+      `:${fullRef}`,
+    ],
+    { cwd },
+  );
+
+  if (pushResult.exitCode !== 0) {
+    const combined = `${pushResult.stderr}\n${pushResult.stdout}`.toLowerCase();
+    const casMismatch = CAS_REJECT_REGEX.test(combined);
+    const message =
+      pushResult.stderr.trim() ||
+      pushResult.stdout.trim() ||
+      `git push delete failed with exit code ${pushResult.exitCode}`;
+    return {
+      ok: false,
+      reason: casMismatch ? "cas-mismatch" : "git-error",
+      message,
+    };
+  }
+
+  return { ok: true, branch: normalizedBranch };
 }
