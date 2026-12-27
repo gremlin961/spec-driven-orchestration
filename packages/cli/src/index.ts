@@ -36,6 +36,7 @@ export interface LoadedRepoPortfolio {
   graph: DependencyGraphResult;
   conflicts: ConflictReport;
   state: DerivedPortfolioState;
+  archivedPortfolios?: Record<ChangeId, string>;
 }
 
 export interface LoadRepoPortfolioOptions {

@@ -14,7 +14,11 @@ The `sdo` CLI SHALL derive live portfolio state on every invocation without a lo
 
 #### Scenario: Archived changes are normalized to logical change IDs
 - **WHEN** `openspec/changes/archive/` contains folders named `YYYY-MM-DD-<change-id>`
-- **THEN** the loader strips the `YYYY-MM-DD-` date prefix to emit `<change-id>` in `archivedChanges` and computes archived contract hashes when needed for reconciliation checks
+- **THEN** the loader strips the `YYYY-MM-DD-` date prefix to emit `<change-id>` in `archivedChanges`, computes archived contract hashes when needed for reconciliation checks, and extracts optional `portfolio` tags from archived `coordination.yaml` files
+
+#### Scenario: Open Impl PR that archived its change resolves specs from the archive path
+- **WHEN** an open Impl PR moves `openspec/changes/<change>/` to `openspec/changes/archive/YYYY-MM-DD-<change>/` via `openspec archive` without changing its contract content
+- **THEN** `loadRepoPortfolio` reads the change's `specs/`, `design.md`, and `coordination.yaml` from the archived path at `pr.headSha` so its `inFlightImplAmendment.contractHash` matches `main` and emits zero false-positive `pending-contract-drift` warnings
 
 ### Requirement: Portfolio inspection commands (`graph`, `status`, `ready`, `conflicts`)
 The `sdo` CLI SHALL provide `graph`, `status`, `ready`, and `conflicts` commands supporting both concise terminal output and stable `--json` payloads.
@@ -25,7 +29,7 @@ The `sdo` CLI SHALL provide `graph`, `status`, `ready`, and `conflicts` commands
 
 #### Scenario: `sdo status` surfaces multi-human FSM state, leases, and staleness
 - **WHEN** a user runs `sdo status [--portfolio <tag>] [--stale-after 24h] [--json]`
-- **THEN** it filters by optional portfolio tag, reports derived lifecycle state, lease owner (`@author` + harness/agent), `active`/`stale`/`orphaned` lease health, CI check state, and reconcile/block reasons
+- **THEN** it filters both active and archived changes by the optional portfolio tag, reports derived lifecycle state, lease owner (`@author` + harness/agent), `active`/`stale`/`orphaned` lease health, CI check state, and reconcile/block reasons
 
 #### Scenario: `sdo ready` lists only safely claimable changes
 - **WHEN** a user runs `sdo ready [--include-stale] [--json]`

@@ -656,4 +656,79 @@ describe("detectPortfolioConflicts: filtering and clean portfolios", () => {
       reconcileReasonsByChange: {},
     });
   });
+
+  it("suppresses shared-surface-overlap across transitive hard-first chains while preserving contract-mode and sibling warnings", () => {
+    const snapshot = buildPortfolioSnapshot({
+      mainChanges: [
+        rawChange("core", mainProvenance(), {
+          manifest: manifestYaml({ sharedSurfaces: ["src/server.ts"] }),
+        }),
+        rawChange("shortener", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "core", mode: "contract", reason: "uses core seam" }],
+            sharedSurfaces: ["src/server.ts"],
+          }),
+        }),
+        rawChange("analytics", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "core", mode: "contract", reason: "uses core seam" }],
+            sharedSurfaces: ["src/server.ts"],
+          }),
+        }),
+        rawChange("rate-limit", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [
+              { change: "shortener", mode: "hard", reason: "needs shortener landed" },
+              { change: "analytics", mode: "hard", reason: "needs analytics landed" },
+            ],
+            sharedSurfaces: ["src/server.ts"],
+          }),
+        }),
+      ],
+      archivedChanges: [],
+      openSpecPrChanges: [],
+      openImplAmendments: [],
+    });
+
+    const report = detectPortfolioConflicts({ snapshot });
+    const surfacePairs = report.findings
+      .filter((finding) => finding.kind === "shared-surface-overlap")
+      .map((finding) => finding.changes.join("+"));
+
+    // rate-limit cannot run concurrently with shortener, analytics, OR core (hard -> contract chain)
+    expect(surfacePairs.some((pair) => pair.includes("rate-limit"))).toBe(false);
+    // contract-mode children and parallel siblings CAN run concurrently and retain warnings
+    expect(surfacePairs).toEqual([
+      "analytics+core",
+      "analytics+shortener",
+      "core+shortener",
+    ]);
+  });
+
+  it("handles cyclic hard dependencies safely without infinite looping during shared-surface checks", () => {
+    const snapshot = buildPortfolioSnapshot({
+      mainChanges: [
+        rawChange("cycle-a", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "cycle-b", mode: "hard", reason: "loop" }],
+            sharedSurfaces: ["shared.ts"],
+          }),
+        }),
+        rawChange("cycle-b", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "cycle-a", mode: "hard", reason: "loop" }],
+            sharedSurfaces: ["shared.ts"],
+          }),
+        }),
+      ],
+      archivedChanges: [],
+      openSpecPrChanges: [],
+      openImplAmendments: [],
+    });
+
+    const report = detectPortfolioConflicts({ snapshot });
+    expect(
+      report.findings.filter((finding) => finding.kind === "shared-surface-overlap"),
+    ).toEqual([]);
+  });
 });

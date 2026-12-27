@@ -182,6 +182,55 @@ function uniqueStrings(values: readonly string[]): string[] {
   return result;
 }
 
+/**
+ * Returns true iff `start` has a direct `hard` dependency edge to some node `z`
+ * from which `target` is reachable via zero or more `hard` or `contract` edges
+ * (`start --hard--> z --(hard|contract)*--> target`). Because `start` cannot
+ * begin until `z` is archived and `z` cannot archive until `target` is archived,
+ * `start` and `target` can never implement concurrently.
+ */
+function isHardOrderedAfter(
+  changesById: ReadonlyMap<ChangeId, SnapshotChangeEntry>,
+  start: ChangeId,
+  target: ChangeId,
+): boolean {
+  const startEntry = changesById.get(start);
+  if (startEntry === undefined) {
+    return false;
+  }
+  const visited = new Set<ChangeId>([start]);
+  const queue: ChangeId[] = [];
+  for (const dep of startEntry.manifest.depends_on) {
+    if (dep.mode !== "hard") {
+      continue;
+    }
+    if (dep.change === target) {
+      return true;
+    }
+    if (!visited.has(dep.change)) {
+      visited.add(dep.change);
+      queue.push(dep.change);
+    }
+  }
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const currentEntry = changesById.get(current);
+    if (currentEntry === undefined) {
+      continue;
+    }
+    for (const dep of currentEntry.manifest.depends_on) {
+      if (dep.change === target) {
+        return true;
+      }
+      if (!visited.has(dep.change)) {
+        visited.add(dep.change);
+        queue.push(dep.change);
+      }
+    }
+  }
+  return false;
+}
+
 export function detectPortfolioConflicts(input: DetectConflictsInput): ConflictReport {
   const { snapshot } = input;
   const collected: FindingWithReconcile[] = [];
@@ -251,6 +300,12 @@ export function detectPortfolioConflicts(input: DetectConflictsInput): ConflictR
     for (let j = i + 1; j < sortedEntries.length; j++) {
       const entryB = sortedEntries[j]!;
       if (entryA.change === entryB.change) {
+        continue;
+      }
+      if (
+        isHardOrderedAfter(changesById, entryA.change, entryB.change) ||
+        isHardOrderedAfter(changesById, entryB.change, entryA.change)
+      ) {
         continue;
       }
       const patternsA = uniqueStrings(entryA.manifest.shared_surfaces);

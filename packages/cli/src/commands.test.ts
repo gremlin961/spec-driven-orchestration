@@ -348,6 +348,37 @@ describe("sdo status", () => {
     ).toBe("active");
   });
 
+  it("includes archived changes matching --portfolio in sdo status", async () => {
+    const { repo, adapter } = setupStatusRepo();
+    addMainChange(repo.cwd, {
+      change: "archived-wedge",
+      archivedDate: "2026-12-27",
+      portfolio: "v0-wedge",
+    });
+    addMainChange(repo.cwd, {
+      change: "archived-other",
+      archivedDate: "2026-12-27",
+      portfolio: "other-portfolio",
+    });
+
+    const filtered = await runCaptured(
+      ["status", "--portfolio", "v0-wedge", "--json"],
+      {
+        cwd: repo.cwd,
+        now: () => FIXED_NOW,
+        adapterFactory: onlineAdapter(adapter),
+      },
+    );
+    expect(filtered.exitCode).toBe(0);
+    const payload = filtered.json<{
+      changes: Array<{ change: string; state: string }>;
+    }>();
+    expect(payload.changes.map((c) => [c.change, c.state])).toEqual([
+      ["beta-ready", "ready_to_claim"],
+      ["archived-wedge", "archived"],
+    ]);
+  });
+
   it("degrades offline without fabricating ready_to_claim", async () => {
     const { repo, adapter } = setupStatusRepo();
     const json = await runCaptured(["status", "--offline", "--json"], {

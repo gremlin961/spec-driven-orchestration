@@ -481,4 +481,120 @@ describe("loadRepoPortfolio: online 3-source snapshot with mocked ForgeAdapter",
       ),
     ).toBe(true);
   });
+
+  it("reads archived change artifacts from an open Impl PR without false-positive pending-contract-drift", async () => {
+    const repo = committedRepo();
+    const upstreamDesign = "## Context\n\nCore.\n\n## Interface Contracts\n\n```ts\nexport interface Core { id: string }\n```\n";
+    const upstreamSpec = "## ADDED Requirements\n\n### Requirement: Core\n\nSHALL exist.\n";
+    addMainChange(repo.cwd, {
+      change: "upstream-core",
+      design: upstreamDesign,
+      specs: { "upstream-core": upstreamSpec },
+    });
+    addMainChange(repo.cwd, {
+      change: "downstream-api",
+      dependsOn: [{ change: "upstream-core", mode: "contract", reason: "uses Core" }],
+    });
+
+    // Compute baseline hash by loading cleanly first.
+    const baseline = await loadRepoPortfolio({
+      cwd: repo.cwd,
+      adapter: new MockForgeAdapter(),
+      now: FIXED_NOW,
+    });
+    const coreHash = baseline.snapshot.changes.find(
+      (c) => c.change === "upstream-core",
+    )!.contractHash;
+
+    const upstreamPr = makePr({
+      number: 41,
+      headBranch: "sdo/impl/upstream-core",
+      isDraft: false,
+      author: "alice",
+      headSha: "core-archived-sha",
+      body: sdoTrailerBody({ change: "upstream-core", phase: "impl" }),
+    });
+    const downstreamPr = makePr({
+      number: 42,
+      headBranch: "sdo/impl/downstream-api",
+      isDraft: true,
+      author: "bob",
+      headSha: "downstream-sha",
+      body: sdoTrailerBody({
+        change: "downstream-api",
+        phase: "impl",
+        upstreamContracts: { "upstream-core": coreHash },
+      }),
+    });
+
+    const upstreamCoordination = [
+      "version: 1",
+      "lane: feature",
+      "depends_on: []",
+      "shared_surfaces: []",
+      "contract_files: []",
+      "",
+    ].join("\n");
+
+    const archiveDir = "openspec/changes/archive/2026-12-27-upstream-core";
+    // Case 1: Unchanged contract archived on PR #41 -> zero pending-contract-drift.
+    const unchangedAdapter = new MockForgeAdapter({
+      pullRequests: [upstreamPr, downstreamPr],
+      changedFiles: {
+        "41": [
+          "openspec/changes/upstream-core/design.md",
+          "openspec/changes/upstream-core/coordination.yaml",
+          "openspec/changes/upstream-core/specs/upstream-core/spec.md",
+          `${archiveDir}/design.md`,
+          `${archiveDir}/coordination.yaml`,
+          `${archiveDir}/specs/upstream-core/spec.md`,
+        ],
+      },
+      files: {
+        [`core-archived-sha:${archiveDir}/coordination.yaml`]: upstreamCoordination,
+        [`core-archived-sha:${archiveDir}/design.md`]: upstreamDesign,
+        [`core-archived-sha:${archiveDir}/specs/upstream-core/spec.md`]: upstreamSpec,
+      },
+    });
+
+    const unchanged = await loadRepoPortfolio({
+      cwd: repo.cwd,
+      adapter: unchangedAdapter,
+      now: FIXED_NOW,
+    });
+    expect(
+      unchanged.conflicts.findings.some(
+        (finding) => finding.kind === "pending-contract-drift",
+      ),
+    ).toBe(false);
+
+    // Case 2: Contract actually modified before archiving on PR #41 -> pending-contract-drift fires.
+    const amendedAdapter = new MockForgeAdapter({
+      pullRequests: [upstreamPr, downstreamPr],
+      changedFiles: {
+        "41": [
+          `${archiveDir}/design.md`,
+          `${archiveDir}/coordination.yaml`,
+          `${archiveDir}/specs/upstream-core/spec.md`,
+        ],
+      },
+      files: {
+        [`core-archived-sha:${archiveDir}/coordination.yaml`]: upstreamCoordination,
+        [`core-archived-sha:${archiveDir}/design.md`]:
+          "## Context\n\nCore.\n\n## Interface Contracts\n\n```ts\nexport interface Core { id: number }\n```\n",
+        [`core-archived-sha:${archiveDir}/specs/upstream-core/spec.md`]: upstreamSpec,
+      },
+    });
+
+    const amended = await loadRepoPortfolio({
+      cwd: repo.cwd,
+      adapter: amendedAdapter,
+      now: FIXED_NOW,
+    });
+    expect(
+      amended.conflicts.findings.some(
+        (finding) => finding.kind === "pending-contract-drift",
+      ),
+    ).toBe(true);
+  });
 });

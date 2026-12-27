@@ -186,6 +186,7 @@ async function buildRawChangeInput(
 export interface ArchivedContractInfo {
   archivedChanges: ChangeId[];
   contractHashes: Record<ChangeId, ContractHash>;
+  portfolios: Record<ChangeId, string>;
   archiveDirs: Record<ChangeId, string>;
   sampleFiles: Record<ChangeId, string>;
 }
@@ -244,6 +245,7 @@ export async function loadArchivedContractInfo(
   const parsed = await parseArchivedTree(runner, cwd, baseRef);
   const archivedChanges: ChangeId[] = [];
   const contractHashes: Record<ChangeId, ContractHash> = {};
+  const portfolios: Record<ChangeId, string> = {};
   const archiveDirs: Record<ChangeId, string> = {};
   const sampleFiles: Record<ChangeId, string> = {};
 
@@ -270,6 +272,14 @@ export async function loadArchivedContractInfo(
       }
     }
 
+    const coordinationYaml = relativeFiles.get("coordination.yaml");
+    if (coordinationYaml !== undefined) {
+      const manifestResult = parseCoordinationManifest(coordinationYaml, change);
+      if (manifestResult.ok && manifestResult.value.portfolio !== undefined) {
+        portfolios[change] = manifestResult.value.portfolio;
+      }
+    }
+
     const raw = await buildRawChangeInput({
       change,
       provenance: { source: "main" },
@@ -279,7 +289,7 @@ export async function loadArchivedContractInfo(
     contractHashes[change] = contractHashForRaw(raw);
   }
 
-  return { archivedChanges, contractHashes, archiveDirs, sampleFiles };
+  return { archivedChanges, contractHashes, portfolios, archiveDirs, sampleFiles };
 }
 
 // ---------------------------------------------------------------------------
@@ -574,10 +584,18 @@ async function loadOpenPrContents(
         relPaths.add(relPath);
       }
     }
+    let archivePrefix: string | null = null;
     for (const file of changedFiles) {
       const normalized = normalizePosixPath(file);
       if (normalized.startsWith(prefix)) {
         relPaths.add(normalized.slice(prefix.length));
+      } else if (archivePrefix === null) {
+        const archiveMatch = /^openspec\/changes\/archive\/(\d{4}-\d{2}-\d{2}-([^/]+))\//.exec(
+          normalized,
+        );
+        if (archiveMatch !== null && archiveMatch[2] === change) {
+          archivePrefix = `openspec/changes/archive/${archiveMatch[1]!}/`;
+        }
       }
     }
     const relativeFiles = new Map<string, string>();
@@ -612,6 +630,33 @@ async function loadOpenPrContents(
       );
       if (content !== null) {
         relativeFiles.set("design.md", content);
+      }
+    }
+    // If the Impl PR already ran `openspec archive`, the active folder was moved
+    // under `openspec/changes/archive/YYYY-MM-DD-<change>/`; read from there so
+    // unchanged contracts do not trigger false-positive pending-contract-drift.
+    if (relativeFiles.size === 0 && archivePrefix !== null) {
+      const archiveRelPaths = new Set<string>(relPaths);
+      for (const file of changedFiles) {
+        const normalized = normalizePosixPath(file);
+        if (normalized.startsWith(archivePrefix)) {
+          archiveRelPaths.add(normalized.slice(archivePrefix.length));
+        }
+      }
+      archiveRelPaths.add("coordination.yaml");
+      archiveRelPaths.add("design.md");
+      for (const relPath of [...archiveRelPaths].sort()) {
+        if (!isRelevantChangeFile(relPath)) {
+          continue;
+        }
+        const content = await safeReadFileAtRef(
+          adapter,
+          pr.headSha,
+          `${archivePrefix}${relPath}`,
+        );
+        if (content !== null) {
+          relativeFiles.set(relPath, content);
+        }
       }
     }
     const raw = await buildRawChangeInput({
@@ -865,6 +910,7 @@ export async function loadRepoPortfolioWithAdapter(
     graph,
     conflicts,
     state,
+    archivedPortfolios: archivedInfo.portfolios,
   };
 }
 
