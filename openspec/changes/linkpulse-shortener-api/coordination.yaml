@@ -1,0 +1,11 @@
+version: 1
+portfolio: linkpulse
+lane: feature
+depends_on:
+  - change: linkpulse-core
+    mode: contract
+    reason: "Consumes LinkStore, AnalyticsStore, RouteDefinition, and createLinkPulseServer contracts"
+shared_surfaces:
+  - "dummy_app/src/server.ts"
+  - "dummy_app/src/index.ts"
+contract_files: []
