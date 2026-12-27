@@ -1,0 +1,14 @@
+version: 1
+portfolio: v0-post-wedge
+lane: feature
+depends_on:
+  - change: sdo-cli-and-execute-skill
+    mode: hard
+    reason: "Wraps @sdo/cli loadRepoPortfolio and runCli alongside @sdo/core, @sdo/forge, and @sdo/conflicts"
+shared_surfaces:
+  - "package.json"
+  - "pnpm-lock.yaml"
+  - "README.md"
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []
