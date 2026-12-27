@@ -1,3 +1,4 @@
+export { createAnalyticsRoutes } from "./analytics.js";
 export {
   DuplicateCodeError,
   type AnalyticsStore,
