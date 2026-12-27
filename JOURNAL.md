@@ -1,5 +1,18 @@
 # JOURNAL.md
 
+## 2026-12-27 — Wave 2 Implementation: `delta-conflict-checker` (PR #5)
+
+- **Delivered:**
+  - Pure/zero-I/O `@sdo/conflicts` workspace package (`packages/conflicts/`) depending only on `@sdo/core` (`workspace:*`).
+  - `buildPortfolioSnapshot` merging committed `main` changes, archived changes, open Spec PRs, and mid-flight open Impl PR amendments with provenance preservation, deterministic `ContractHash` digests, `DUPLICATE_SPEC_PR` diagnostics, and forwarded manifest diagnostics.
+  - `parseDeltaSpec` parsing `ADDED`/`MODIFIED`/`REMOVED`/`RENAMED` (`FROM:`/`TO:`) requirement blocks while ignoring CommonMark backtick and tilde fenced code blocks.
+  - Dependency-free memoized `globsPotentiallyOverlap` supporting `*`, `?`, `**`, and glob-vs-glob intersection.
+  - `detectPortfolioConflicts` reporting `delta-requirement-collision`, `capability-co-edit`, `shared-surface-overlap`, `contract-drift`, `pending-contract-drift`, and `upstream-contract-archived` findings with provenance, `reconcileReasonsByChange`, and `targetChange` filtering.
+  - 32 new Vitest unit tests across snapshot, delta parser, glob overlap, and detector modules; archived `delta-conflict-checker` into `openspec/specs/portfolio-snapshot/spec.md` and `openspec/specs/conflict-detection/spec.md`.
+- **Lessons:**
+  - Workspace packages resolving `@sdo/core` through `exports` -> `dist/index.d.ts` need `@sdo/core` built before typecheck/test; `@sdo/conflicts` scripts pre-build `@sdo/core` so `pnpm --filter @sdo/conflicts typecheck` and root `pnpm verify` succeed from a clean checkout.
+  - `RENAMED` collision detection must index both the old (`FROM`) and new (`TO`) requirement names case-insensitively so renames collide with other changes' `MODIFIED`/`REMOVED` blocks.
+
 ## 2026-12-27 — Wave 1 Implementation: `sdo-schema-and-core` (PR #2)
 
 - **Delivered:**
