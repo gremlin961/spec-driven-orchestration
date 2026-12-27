@@ -2,9 +2,10 @@
 
 ## Current Release & Status
 
-- **Stage:** v0 Wedge — Wave 2 completing: `delta-conflict-checker` merged & archived on `main` (PR #5); `github-forge-adapter` ready for review (PR #6)
+- **Stage:** v0 Wedge — Wave 3 implementation complete: `sdo-cli-and-execute-skill` ready for review (PR #8), with Wave 1 & 2 archived on `main` (PRs #2, #5, #6)
 - **OpenSpec version verified:** `1.11.0` (`openspec/config.yaml` default schema switched to `sdo`; `openspec/schemas/sdo/` validated)
-- **Packages:** `pnpm` workspace with `@sdo/core` (`packages/core/`, 16 tests), `@sdo/conflicts` (`packages/conflicts/`, 32 tests), and `@sdo/forge` (`packages/forge/`, 47 tests); `pnpm verify` (typecheck + test + build) passes
+- **Packages:** `pnpm` workspace with `@sdo/core` (`packages/core/`, 16 tests), `@sdo/conflicts` (`packages/conflicts/`, 32 tests), `@sdo/forge` (`packages/forge/`, 47 tests), and `@sdo/cli` (`packages/cli/`, 74 tests, `sdo` bin + programmatic exports); `pnpm verify` (typecheck + test + build) passes from a clean checkout
+- **Skills & CI:** `skills/sdo-execute/SKILL.md` (Phase 2 execution loop) and `.github/workflows/sdo-check.yml` (`pnpm verify`, `openspec` schema/active/archived validation, `pnpm sdo check --ci`)
 - **Git remote:** `git@github.com:gremlin961/spec-driven-orchestration.git`
 
 ## Planned v0 Wedge DAG
@@ -13,12 +14,12 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 | `sdo-schema-and-core` | `feature` | — | `openspec/schemas/sdo/`, `coordination.yaml` schema, DAG resolver, contract hasher, TS package scaffold | Archived on `main` (PR #2) |
 | 2 | `delta-conflict-checker` | `feature` | `sdo-schema-and-core` (`hard`) | 3-source `(capability, requirement)` delta-spec overlap, `shared_surfaces` overlap, contract-drift detection | Archived on `main` (PR #5) |
-| 2 | `github-forge-adapter` | `feature` | `sdo-schema-and-core` (`hard`) | `ForgeAdapter` interface, `gh`-backed `GitHubForgeAdapter`, `GitOnlyAdapter`, PR trailer parser, FSM derivation | Ready for review (PR #6) |
-| 3 | `sdo-cli-and-execute-skill` | `feature` | `github-forge-adapter` (`hard`), `delta-conflict-checker` (`hard`) | 7 CLI commands (`graph`, `status`, `ready`, `conflicts`, `check`, `claim`, `brief`), `sdo-execute` skill, CI workflow | Planned (next after PR #6) |
+| 2 | `github-forge-adapter` | `feature` | `sdo-schema-and-core` (`hard`) | `ForgeAdapter` interface, `gh`-backed `GitHubForgeAdapter`, `GitOnlyAdapter`, PR trailer parser, FSM derivation | Archived on `main` (PR #6) |
+| 3 | `sdo-cli-and-execute-skill` | `feature` | `github-forge-adapter` (`hard`), `delta-conflict-checker` (`hard`) | 7 CLI commands (`graph`, `status`, `ready`, `conflicts`, `check`, `claim`, `brief`), `sdo-execute` skill, CI workflow | Ready for review (PR #8) — archive included in PR |
 
 ## Active / Parked Changes
 
-- `github-forge-adapter` — Phase 2 Impl & Archive PR #6 (`sdo/impl/github-forge-adapter`), synced with `origin/main`, awaiting human merge.
+- `sdo-cli-and-execute-skill` — Phase 2 Impl & Archive PR #8 (`sdo/impl/sdo-cli-and-execute-skill`), synced with `origin/main`, awaiting human merge.
 
 ## Open Bugs & Blockers
 

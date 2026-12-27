@@ -1,0 +1,57 @@
+name: SDO Check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: sdo-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sdo-check:
+    name: Verify & SDO gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install OpenSpec CLI
+        run: npm install -g @fission-ai/openspec
+
+      - name: Typecheck, test, and build
+        run: pnpm verify
+
+      - name: Validate SDO schema
+        run: openspec schema validate sdo
+
+      - name: Validate active OpenSpec changes
+        run: openspec validate --all --strict
+
+      - name: Validate archived OpenSpec changes
+        run: openspec validate --archived --strict
+
+      - name: Run SDO composite check
+        run: pnpm sdo check --ci
+        env:
+          GH_TOKEN: ${{ github.token }}

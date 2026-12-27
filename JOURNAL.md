@@ -1,5 +1,23 @@
 # JOURNAL.md
 
+## 2026-12-27 — Wave 3 Implementation: `sdo-cli-and-execute-skill` (PR #8)
+
+- **Delivered:**
+  - New `@sdo/cli` workspace package (`packages/cli/`) depending on `@sdo/core`, `@sdo/forge`, and `@sdo/conflicts` (`workspace:*`), with a `sdo` bin (`dist/bin.js`) and root `pnpm sdo` script.
+  - Strict argument parser (`args.ts`) for all 7 subcommands (`graph`, `status`, `ready`, `conflicts`, `check`, `claim`, `brief`), flag validation, `--flag=value` support, help text, duration parsing (`ms|s|m|h|d|w`, default `24h`), and exit code `2` usage errors.
+  - Stateless 3-source `loadRepoPortfolio` loader reading committed `origin/main` (fallback `main`/`HEAD`) active changes and normalized `YYYY-MM-DD-<change>` archives, open Spec/Impl PR `openspec/` files via `ForgeAdapter`, remote `sdo/impl/*` refs, and local working-tree pre-PR candidates for targeted reads; computes archived contract hashes, merges Impl PR amendments, auto-falls back to `GitOnlyAdapter` with explicit `offlineReason`, and returns `{ baseRef, forgeAvailable, offlineReason?, snapshot, graph, conflicts, state }`.
+  - All 7 commands with human and stable `--json` outputs, offline notices (stderr in JSON mode to keep stdout pure JSON), and exit codes: `graph` (waves/Mermaid, exit 1 on invalid DAG), `status` (portfolio filter, stale-after, lease owners/health, checks, blockers), `ready` (ready + `--include-stale` warnings, empty offline), `conflicts` (provenance findings, exit 1 on errors), `check` (`CheckPayload` aggregating DAG/OpenSpec/conflicts/reconcile gate + `OPENSPEC_CLI_MISSING` diagnostic), `claim` (dry-run receipt with `upstream_contracts`, clean-tree check, atomic `sdo/impl/<change>` lease commit/push via `pushLeaseBranchAtomically`, Draft PR with `<!-- sdo:v1 ... -->` trailer, safe failure/restore on race/offline/not-ready), and `brief` (`BriefPayload` with goal, artifact paths, dependency contracts, shared surfaces, warnings, `pnpm verify`).
+  - Locked programmatic exports from `packages/cli/src/index.ts`: `LoadedRepoPortfolio`, `LoadRepoPortfolioOptions`, `loadRepoPortfolio`, `CliDependencies`, `runCli`, `BriefPayload`, `CheckPayload`, `ClaimPayload`.
+  - 74 Vitest tests (args, loader, commands, check, claim, brief) using temp git repos with local `user.name`/`user.email`/`commit.gpgsign=false` and mocked `ForgeAdapter`/runner; typecheck/test resolve workspace sources via tsconfig `paths` + Vitest aliases so `pnpm verify` works from a clean checkout without `dist/`.
+  - `skills/sdo-execute/SKILL.md` (composable Phase 2 execution loop with lease, amend, merge-not-rebase, reconciliation, archive, and stop-for-human-merge guardrails) and `.github/workflows/sdo-check.yml` (Node 24 + pnpm, frozen lockfile, OpenSpec install, `pnpm verify`, schema/active/archived validation, `pnpm sdo check --ci` with `GH_TOKEN`).
+  - Archived `sdo-cli-and-execute-skill` into `openspec/specs/sdo-cli/spec.md` and `openspec/specs/sdo-skills-and-ci/spec.md`; updated `README.md`, `STATE.md`, `docs/architecture.md`.
+- **Lessons:**
+  - Open Impl PR mid-flight amendments must union the main-tree change files with the PR's changed `openspec/` files when reading content at `headSha`; otherwise missing spec files undercount the amendment `ContractHash` and cause false `pending-contract-drift`.
+  - `--force-with-lease=refs/heads/<branch>:` (empty expected value) is the atomic create-only CAS; `sdo claim` creates the branch off the resolved base ref, restores the caller's original branch on any push/checkout failure, and never overwrites a raced remote ref.
+  - `upsertSdoPrTrailer`/`parseSdoPrTrailer` validate `upstream_contracts` hashes as `sha256:<64 hex>`; synthetic test hashes must include the `sha256:` prefix or the trailer is treated as invalid.
+  - Read commands keep `--json` stdout pure JSON by sending offline notices to stderr; human output prints the notice inline.
+  - Temp git repo fixtures must set local `user.name`, `user.email`, and `commit.gpgsign=false` so tests pass on CI runners without global git config.
+
 ## 2026-12-27 — Wave 2 Implementation: `github-forge-adapter` (PR #6)
 
 - **Delivered:**

@@ -4,8 +4,48 @@
 
 ## What This Repo Ships
 - **Custom OpenSpec Schema (`openspec/schemas/sdo/`):** Adds per-change `coordination.yaml` (`hard` vs. `contract` DAG edges, `shared_surfaces`, `lane`) and `## Interface Contracts` seam discipline without patching OpenSpec.
-- **Agent Skills (`sdo-plan-portfolio`, `sdo-dispatch`, `sdo-execute`, `sdo-reconcile`):** Composable orchestration loops layered on stock `openspec-*` skills.
-- **Stateless TypeScript/Node CLI (`sdo`) & `@sdo/core`:** Zero-daemon, zero-DB tooling (`graph`, `status`, `ready`, `conflicts`, `check`, `claim`, `brief`) backed by a pluggable `ForgeAdapter` (GitHub via `gh` in v0).
+- **Agent Skills (`skills/sdo-execute/SKILL.md`, plus planned `sdo-plan-portfolio`, `sdo-dispatch`, `sdo-reconcile`):** Composable orchestration loops layered on stock `openspec-*` skills. `sdo-execute` encodes the full Phase 2 lease → implement → reconcile → archive → ready-for-review loop.
+- **Stateless TypeScript/Node CLI (`sdo`) & workspace packages:** Zero-daemon, zero-DB tooling:
+  - `@sdo/core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher.
+  - `@sdo/conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
+  - `@sdo/forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
+  - `@sdo/cli` (`packages/cli/`) — the `sdo` binary and programmatic `loadRepoPortfolio` / `runCli` exports.
+- **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and `pnpm sdo check --ci` on pull requests and pushes to `main`.
+
+## CLI Quickstart
+
+Requires Node `>=22` (CI uses 24), `pnpm` 12, and `openspec` `1.11.0+` on `PATH` (`npm install -g @fission-ai/openspec`). GitHub-backed features shell out to the `gh` CLI; when `gh` is unavailable or `--offline` is passed, read commands fall back to `GitOnlyAdapter` and report `forgeAvailable: false` without fabricating `ready_to_claim` status.
+
+```bash
+pnpm install
+pnpm verify                      # typecheck + tests + build
+pnpm sdo --help                  # runs packages/cli/dist/bin.js
+
+# Portfolio inspection (all read commands support --json and --offline)
+pnpm sdo graph [--mermaid] [--json] [--offline]
+pnpm sdo status [--portfolio <tag>] [--stale-after 24h] [--json] [--offline]
+pnpm sdo ready [--include-stale] [--json] [--offline]
+pnpm sdo conflicts [change] [--json] [--offline]
+pnpm sdo check [change] [--ci] [--json] [--offline]
+
+# Lease acquisition and handoff
+pnpm sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]
+pnpm sdo brief <change> [--json] [--offline]
+```
+
+Exit codes: `0` success / gates passed; `1` domain failure (invalid DAG, OpenSpec validation error, error-severity conflicts, blocked `contract` reconcile gate, ineligible/raced `claim`); `2` usage or unexpected runtime error. `sdo status`/`sdo ready`/etc. emit human output by default and pure JSON with `--json` (offline notices go to stderr in `--json` mode).
+
+### Phase 2 Workstream Loop
+
+1. `sdo ready --json` → pick a `ready_to_claim` change.
+2. `sdo brief <change> --json` → read goal, artifact paths, upstream `## Interface Contracts`, shared surfaces, warnings.
+3. `sdo claim <change> --dry-run --json` → then `sdo claim <change> --harness <name> --agent <id> --json` to acquire `sdo/impl/<change>` atomically and open a Draft PR with the `<!-- sdo:v1 ... -->` trailer.
+4. Follow `openspec-apply-change` / `openspec-verify-change`; flag contract amendments with `sdo conflicts`.
+5. `git fetch origin && git merge origin/main` (never rebase after pushing).
+6. Satisfy any `contract` reconciliation gate, then `sdo check <change> --json`.
+7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
+
+Agent instructions live in [skills/sdo-execute/SKILL.md](skills/sdo-execute/SKILL.md).
 
 ## Key Documentation
 - [AGENTS.md](AGENTS.md) — Agent workflow rules and product invariants

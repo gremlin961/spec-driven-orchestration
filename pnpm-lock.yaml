@@ -176,6 +176,18 @@ importers:
         specifier: ^3.1.0
         version: 3.2.7(@types/node@22.20.8)(yaml@2.9.1)
 
+  packages/cli:
+    dependencies:
+      '@sdo/conflicts':
+        specifier: workspace:*
+        version: link:../conflicts
+      '@sdo/core':
+        specifier: workspace:*
+        version: link:../core
+      '@sdo/forge':
+        specifier: workspace:*
+        version: link:../forge
+
   packages/conflicts:
     dependencies:
       '@sdo/core':

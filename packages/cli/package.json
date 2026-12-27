@@ -1,0 +1,28 @@
+{
+  "name": "@sdo/cli",
+  "version": "0.0.1",
+  "description": "Stateless sdo CLI: 3-source portfolio loader and graph/status/ready/conflicts/check/claim/brief commands",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sdo": "./dist/bin.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "pnpm --filter @sdo/core build && pnpm --filter @sdo/conflicts build && pnpm --filter @sdo/forge build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sdo/conflicts": "workspace:*",
+    "@sdo/core": "workspace:*",
+    "@sdo/forge": "workspace:*"
+  }
+}
