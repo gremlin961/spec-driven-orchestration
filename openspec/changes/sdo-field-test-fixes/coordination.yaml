@@ -1,0 +1,8 @@
+version: 1
+portfolio: sdo-polish
+lane: feature
+depends_on: []
+shared_surfaces:
+  - "openspec/schemas/sdo/schema.yaml"
+  - "packages/cli/src/index.ts"
+contract_files: []
