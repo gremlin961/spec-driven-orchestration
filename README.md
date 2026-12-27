@@ -10,6 +10,7 @@
   - `@sdo/conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
   - `@sdo/forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
   - `@sdo/cli` (`packages/cli/`) — the `sdo` binary and programmatic `loadRepoPortfolio` / `runCli` exports.
+  - `@sdo/mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing the seven SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
 - **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and `pnpm sdo check --ci` on pull requests and pushes to `main`.
 
 ## CLI Quickstart
@@ -46,6 +47,45 @@ Exit codes: `0` success / gates passed; `1` domain failure (invalid DAG, OpenSpe
 7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
 
 Agent instructions live in [skills/sdo-execute/SKILL.md](skills/sdo-execute/SKILL.md).
+
+## MCP Server Quickstart (`@sdo/mcp`)
+
+`@sdo/mcp` is a thin, stateless, newline-delimited JSON-RPC 2.0 MCP stdio server over the same `@sdo/cli` `runCli` pipeline (no external MCP SDK dependency). Build it with `pnpm verify` (or `pnpm --filter @sdo/mcp build`) and smoke-test locally:
+
+```bash
+printf '%s\n%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | pnpm sdo-mcp
+```
+
+Supported MCP protocol versions: `2025-03-26` (default) and `2024-11-05`. `stdout` carries strictly newline-delimited JSON-RPC 2.0 messages; diagnostics go to `stderr`.
+
+MCP client configuration (for example in an MCP-capable IDE or agent harness):
+
+```json
+{
+  "mcpServers": {
+    "sdo": {
+      "command": "node",
+      "args": ["/absolute/path/to/spec-driven-orchestration/packages/mcp/dist/bin.js"]
+    }
+  }
+}
+```
+
+Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
+
+| MCP tool | Inputs | CLI equivalent |
+| --- | --- | --- |
+| `sdo_graph` | `{ cwd?, mermaid?, offline? }` | `sdo graph [--mermaid] [--json] [--offline]` |
+| `sdo_status` | `{ cwd?, portfolio?, staleAfter?, offline? }` | `sdo status [--portfolio <tag>] [--stale-after <duration>] [--json] [--offline]` |
+| `sdo_ready` | `{ cwd?, includeStale?, offline? }` | `sdo ready [--include-stale] [--json] [--offline]` |
+| `sdo_conflicts` | `{ cwd?, change?, offline? }` | `sdo conflicts [change] [--json] [--offline]` |
+| `sdo_check` | `{ cwd?, change?, ci?, offline? }` | `sdo check [change] [--ci] [--json] [--offline]` |
+| `sdo_brief` | `{ cwd?, change, offline? }` | `sdo brief <change> [--json] [--offline]` |
+| `sdo_claim` | `{ cwd?, change, harness?, agent?, dryRun? }` | `sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]` |
+
+Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim` defaults `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch or open a Draft PR. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@sdo/mcp`.
 
 ## Key Documentation
 - [AGENTS.md](AGENTS.md) — Agent workflow rules and product invariants

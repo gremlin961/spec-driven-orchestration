@@ -1,0 +1,30 @@
+{
+  "name": "@sdo/mcp",
+  "version": "0.0.1",
+  "description": "Stateless stdio MCP server exposing SDO portfolio, conflict, brief, and claim operations as structured JSON-RPC 2.0 tools",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "sdo-mcp": "./dist/bin.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "pnpm --filter @sdo/cli build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sdo/cli": "workspace:*",
+    "@sdo/conflicts": "workspace:*",
+    "@sdo/core": "workspace:*",
+    "@sdo/forge": "workspace:*",
+    "zod": "^3.24.0"
+  }
+}
