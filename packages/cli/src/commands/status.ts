@@ -30,6 +30,13 @@ export async function runStatusCommand(
         .filter((entry) => entry.manifest.portfolio === command.portfolio)
         .map((entry) => entry.change),
     );
+    for (const [change, tag] of Object.entries(
+      portfolio.archivedPortfolios ?? {},
+    )) {
+      if (tag === command.portfolio) {
+        allowed.add(change);
+      }
+    }
   }
 
   const changes =

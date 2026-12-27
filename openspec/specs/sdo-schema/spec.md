@@ -30,7 +30,11 @@ Each SDO change SHALL declare its orchestration metadata in its own `openspec/ch
 - **THEN** `openspec validate <name> --type change --strict` passes with zero delta spec files and ships as a single `sdo/chore/<name>` PR
 
 ### Requirement: Thin seam contracts section in design template
-The `sdo` schema's `design.md` template and instructions SHALL include a standardized `## Interface Contracts` section for changes that expose cross-workstream seams or are depended on in `contract` mode.
+The `sdo` schema's `design.md` template and instructions SHALL include a standardized `## Interface Contracts` section for changes that expose cross-workstream seams or are depended on in `contract` mode, guiding authors to specify canonical module or barrel import paths for exported symbols.
+
+#### Scenario: Design template and instructions specify canonical module import paths
+- **WHEN** an agent reads `openspec instructions design --change <name> --schema sdo` or inspects `openspec/schemas/sdo/templates/design.md`
+- **THEN** both instruct authors to document canonical module or barrel import paths (such as `// Exported from "./index.js"` or per-module headings) inside `## Interface Contracts` so parallel `contract`-mode consumers import symbols deterministically
 
 #### Scenario: Apply and tasks templates enforce SDO Phase 2 discipline
 - **WHEN** an agent reads `openspec instructions tasks --change <name> --schema sdo` or `openspec instructions apply --change <name> --schema sdo`

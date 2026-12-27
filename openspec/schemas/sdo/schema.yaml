@@ -73,7 +73,7 @@ artifacts:
       - **Context**: Current state and constraints (reference `proposal.md` rather than restating motivation).
       - **Goals / Non-Goals**: Design-level boundaries.
       - **Decisions**: Key technical choices, rationale, and alternatives considered.
-      - **Interface Contracts**: REQUIRED whenever this change exposes interfaces consumed by sibling or downstream changes (and mandatory for any change targeted by a `contract` dependency). Pin down observable types, function signatures, file schemas, CLI/API shapes, and invariants cleanly so parallel agents cannot diverge.
+      - **Interface Contracts**: REQUIRED whenever this change exposes interfaces consumed by sibling or downstream changes (and mandatory for any change targeted by a `contract` dependency). Pin down observable types, function signatures, file schemas, CLI/API shapes, and invariants cleanly—and explicitly state canonical module or barrel import paths (e.g., `// Exported from "./index.js"` or per-module headings) so parallel `contract`-mode consumers do not guess internal file paths.
       - **Risks / Trade-offs**: `[Risk] → Mitigation`.
     requires:
       - proposal
