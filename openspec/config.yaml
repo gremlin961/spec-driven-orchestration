@@ -1,4 +1,4 @@
-schema: spec-driven
+schema: sdo
 
 context: |
   Project: Spec-Driven Orchestration (SDO) — an additive multi-workstream orchestration

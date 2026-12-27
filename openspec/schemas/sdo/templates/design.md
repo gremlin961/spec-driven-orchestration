@@ -1,0 +1,29 @@
+## Context
+
+<!-- Current state and constraints. Reference proposal.md rather than restating motivation. -->
+
+## Goals / Non-Goals
+
+**Goals:**
+- <!-- Design-level goal -->
+
+**Non-Goals:**
+- <!-- Explicit design boundary -->
+
+## Decisions
+
+1. **<!-- Decision title -->:**
+   - *Decision:* <!-- Chosen approach -->
+   - *Rationale:* <!-- Why this over alternatives -->
+
+## Interface Contracts
+
+<!-- Required whenever exposing seams consumed by sibling/downstream changes (mandatory for `contract` dependents). -->
+
+```ts
+// Exported types, signatures, schemas, or CLI/API shapes
+```
+
+## Risks / Trade-offs
+
+- **Risk:** <!-- Potential failure mode --> → **Mitigation:** <!-- How we mitigate it -->
