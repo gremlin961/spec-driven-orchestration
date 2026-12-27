@@ -16,11 +16,16 @@ export {
   type RouteHandler,
   type TopLinkEntry,
 } from "./types.js";
+export {
+  createRateLimitMiddleware,
+  type RateLimitOptions,
+} from "./rate-limit.js";
 export { InMemoryAnalyticsStore, InMemoryLinkStore } from "./store.js";
 export {
   createDefaultServer,
   createLinkPulseServer,
   sendJson,
+  type DefaultServerOptions,
 } from "./server.js";
 export {
   createShortenerRoutes,

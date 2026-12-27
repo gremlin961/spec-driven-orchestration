@@ -6,6 +6,10 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createAnalyticsRoutes } from "./analytics.js";
+import {
+  createRateLimitMiddleware,
+  type RateLimitOptions,
+} from "./rate-limit.js";
 import { InMemoryAnalyticsStore, InMemoryLinkStore } from "./store.js";
 import { createShortenerRoutes } from "./shortener.js";
 import type {
@@ -271,11 +275,25 @@ export function createLinkPulseServer(
   };
 }
 
+const defaultRateLimitOptions: RateLimitOptions = {
+  maxRequests: 60,
+  windowMs: 60_000,
+};
+
+export interface DefaultServerOptions extends Partial<LinkPulseServerOptions> {
+  rateLimit?: RateLimitOptions | false;
+}
+
 export function createDefaultServer(
-  options: Partial<LinkPulseServerOptions> = {},
+  options: DefaultServerOptions = {},
 ): LinkPulseApp {
   const linkStore = options.linkStore ?? new InMemoryLinkStore();
   const analyticsStore = options.analyticsStore ?? new InMemoryAnalyticsStore();
+  const rateLimitOptions = options.rateLimit ?? defaultRateLimitOptions;
+  const middlewares: Middleware[] = [];
+  if (rateLimitOptions !== false) {
+    middlewares.push(createRateLimitMiddleware(rateLimitOptions));
+  }
   return createLinkPulseServer({
     linkStore,
     analyticsStore,
@@ -285,6 +303,10 @@ export function createDefaultServer(
       ...defaultRoutes,
       ...(options.routes ?? []),
     ],
-    middlewares: [...defaultMiddlewares, ...(options.middlewares ?? [])],
+    middlewares: [
+      ...middlewares,
+      ...defaultMiddlewares,
+      ...(options.middlewares ?? []),
+    ],
   });
 }
