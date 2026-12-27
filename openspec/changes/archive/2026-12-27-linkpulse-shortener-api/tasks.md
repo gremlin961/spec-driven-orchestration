@@ -5,5 +5,5 @@
 
 ## 2. Reconciliation & Archive
 
-- [ ] 2.1 Wait until `linkpulse-core` is archived on `main`, sync via `git fetch origin && git merge origin/main` (never rebase pushed Draft PR), wire `createShortenerRoutes` into `dummy_app/src/server.ts` and `dummy_app/src/index.ts`, and refresh `upstream_contracts` hashes in the PR trailer
-- [ ] 2.2 Run `pnpm verify`, `pnpm sdo check linkpulse-shortener-api`, and `openspec validate --all --strict` before and after archiving `linkpulse-shortener-api`
+- [x] 2.1 Wait until `linkpulse-core` is archived on `main`, sync via `git fetch origin && git merge origin/main` (never rebase pushed Draft PR), wire `createShortenerRoutes` into `dummy_app/src/server.ts` and `dummy_app/src/index.ts`, and refresh `upstream_contracts` hashes in the PR trailer
+- [x] 2.2 Run `pnpm verify`, `pnpm sdo check linkpulse-shortener-api`, and `openspec validate --all --strict` before and after archiving `linkpulse-shortener-api`

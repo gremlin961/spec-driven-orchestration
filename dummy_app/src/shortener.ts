@@ -5,7 +5,7 @@ import type {
   LinkStore,
   RouteDefinition,
 } from "./types.js";
-import { DuplicateCodeError } from "./types.js";
+import { DuplicateCodeError } from "./store.js";
 import { sendJson } from "./server.js";
 
 const CODE_ALPHABET =
@@ -23,7 +23,8 @@ function defaultGenerateCode(): string {
   const bytes = randomBytes(AUTO_CODE_LENGTH);
   let code = "";
   for (let i = 0; i < AUTO_CODE_LENGTH; i += 1) {
-    code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    const byte = bytes[i] ?? 0;
+    code += CODE_ALPHABET.charAt(byte % CODE_ALPHABET.length);
   }
   return code;
 }
@@ -147,7 +148,8 @@ export function createShortenerRoutes(
       method: "GET",
       pattern: "/r/:code",
       handler: (ctx) => {
-        const link = linkStore.getByCode(ctx.params.code);
+        const code = ctx.params.code ?? "";
+        const link = linkStore.getByCode(code);
         if (!link) {
           sendJson(ctx.res, 404, { error: "Link not found" });
           return;
@@ -176,7 +178,7 @@ export function createShortenerRoutes(
       method: "DELETE",
       pattern: "/api/links/:code",
       handler: (ctx) => {
-        const deleted = linkStore.delete(ctx.params.code);
+        const deleted = linkStore.delete(ctx.params.code ?? "");
         if (!deleted) {
           sendJson(ctx.res, 404, { error: "Link not found" });
           return;

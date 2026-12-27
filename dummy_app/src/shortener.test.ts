@@ -48,7 +48,7 @@ describe("createShortenerRoutes", () => {
     const codes = ["dup123", "dup123", "fresh1"];
     let index = 0;
     const { baseUrl, linkStore } = await startServer({
-      generateCode: () => codes[index++],
+      generateCode: () => codes[index++] ?? "fresh1",
       now: () => new Date("2026-01-02T03:04:05.000Z"),
     });
     linkStore.create({
