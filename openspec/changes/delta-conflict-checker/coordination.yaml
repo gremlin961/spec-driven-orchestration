@@ -1,0 +1,10 @@
+version: 1
+portfolio: v0-wedge
+lane: feature
+depends_on:
+  - change: sdo-schema-and-core
+    mode: hard
+    reason: "Consumes @sdo/core manifest parser, contract extraction/hashing, and provenance types"
+shared_surfaces:
+  - "pnpm-lock.yaml"
+contract_files: []
