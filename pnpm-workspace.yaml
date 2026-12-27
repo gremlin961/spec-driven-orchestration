@@ -1,6 +1,5 @@
 packages:
   - "packages/*"
-  - "dummy_app"
 
 allowBuilds:
   esbuild: true
