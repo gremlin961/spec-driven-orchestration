@@ -1,11 +1,14 @@
 import type { SdoPrMeta } from "@sdo/core";
 import {
+  deleteLeaseBranchWithExpectedSha,
   execCommandRunner,
   pushLeaseBranch,
+  pushLeaseBranchWithExpectedSha,
   type CommandRunner,
   type CreatePrInput,
   type ForgeAdapter,
   type GitOnlyAdapterOptions,
+  type LeaseDeleteResult,
   type LeasePushResult,
   type PullRequestSummary,
   type RemoteBranchRef,
@@ -119,6 +122,34 @@ export class GitOnlyAdapter implements ForgeAdapter {
     );
   }
 
+  async pushBranchWithExpectedSha(
+    branch: string,
+    localRef: string,
+    expectedRemoteSha: string,
+  ): Promise<LeasePushResult> {
+    return pushLeaseBranchWithExpectedSha(
+      this.runner,
+      this.cwd,
+      this.remote,
+      branch,
+      localRef,
+      expectedRemoteSha,
+    );
+  }
+
+  async deleteRemoteBranchWithExpectedSha(
+    branch: string,
+    expectedRemoteSha: string,
+  ): Promise<LeaseDeleteResult> {
+    return deleteLeaseBranchWithExpectedSha(
+      this.runner,
+      this.cwd,
+      this.remote,
+      branch,
+      expectedRemoteSha,
+    );
+  }
+
   async createDraftPullRequest(input: CreatePrInput): Promise<PullRequestSummary> {
     void input;
     throw offlineError("createDraftPullRequest");
@@ -128,5 +159,17 @@ export class GitOnlyAdapter implements ForgeAdapter {
     void prId;
     void meta;
     throw offlineError("updatePullRequestTrailer");
+  }
+
+  async commentOnPullRequest(prId: string, body: string): Promise<void> {
+    void prId;
+    void body;
+    throw offlineError("commentOnPullRequest");
+  }
+
+  async closePullRequest(prId: string, comment?: string): Promise<void> {
+    void prId;
+    void comment;
+    throw offlineError("closePullRequest");
   }
 }

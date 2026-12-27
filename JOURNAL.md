@@ -1,5 +1,19 @@
 # JOURNAL.md
 
+## 2026-12-27 — Concurrency Hardening: `sdo-takeover-and-ci-hardening` (PR #25)
+
+- **Delivered:**
+  - **Forge CAS & PR handoff primitives (`@sdo/forge`):** Added `pushBranchWithExpectedSha`, `deleteRemoteBranchWithExpectedSha`, `commentOnPullRequest`, and `closePullRequest` to `ForgeAdapter`, `GitHubForgeAdapter`, and `GitOnlyAdapter`, plus `LeaseDeleteResult` and `"cas-mismatch"` failure classification.
+  - **Operator-gated lease takeover (`@sdo/cli` & `@sdo/mcp`):** Added `sdo takeover <change> [--mode resume|reset] [--stale-after <duration>] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]` and safe-by-default `sdo_takeover` MCP tool (`dryRun: true` default, 8 MCP tools total). `--mode resume` hands off stale Draft PRs in place via CAS push + trailer update + audit comment; `--mode reset` CAS-deletes the remote branch first (so a revived actor's concurrent push aborts before closing any PR), comments/closes the stale PR, and acquires a fresh Draft PR off `origin/main`.
+  - **Contract-churn & CI-gate hardening (`@sdo/conflicts`, `@sdo/cli`, `.github/workflows/sdo-check.yml`):**
+    - Scoped downstream-owned `contract-drift` / `upstream-contract-archived` errors in `detectPortfolioConflicts` strictly to `targetChange === reconcileChange` while preserving `pending-contract-drift` warnings for visibility on both upstream and downstream changes.
+    - Made online `sdo check --ci` fail closed with `FORGE_UNAVAILABLE_IN_CI` (exit `1`) when `forgeAvailable === false` unless `--offline` is explicitly set.
+    - Added `types: [opened, synchronize, reopened, ready_for_review]` and PR-change-scoped `pnpm sdo check <change> --ci` on SDO PRs (`--ci --offline` on `push` to `main` and non-SDO branches) in `.github/workflows/sdo-check.yml`.
+  - Updated `skills/sdo-dispatch/SKILL.md`, `skills/sdo-execute/SKILL.md`, `docs/runbooks/cli-and-forge-adapters.md`, `STATE.md`, and `JOURNAL.md`.
+- **Lessons:**
+  - GitHub's default `on: pull_request:` activity types omit `ready_for_review`, so any gate that only tightens when a PR leaves Draft (`RECONCILE_GATE_BLOCKED`) must explicitly subscribe to `ready_for_review`.
+  - In `--mode reset`, CAS-deleting the remote branch *before* commenting/closing the PR ensures a race against a newly revived agent aborts with zero PR damage.
+
 ## 2026-12-27 — Wave 4B Implementation: `sdo-mcp-server` (`@sdo/mcp`, PR #12)
 
 - **Delivered:**

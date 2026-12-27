@@ -60,7 +60,7 @@ sdo brief <change> --json
 Report each exception explicitly with provenance, PR number/URL, owner, and recommended next step:
 
 - **`needs_reconcile`:** upstream `contract` archive landed or contract hash drifted — route owner to `sdo-reconcile` and mention the mandatory reconciliation gate.
-- **`stale` / `orphaned` leases:** list branch, owner (`author` + trailer `harness`/`agent_id`), last commit timestamp, and PR link. Recommend human reclamation; do not reclaim or delete.
+- **`stale` / `orphaned` leases:** list branch, owner (`author` + trailer `harness`/`agent_id`), last commit timestamp, and PR link. Recommend explicit human-authorized reclamation via `sdo takeover <change> --dry-run` followed by `sdo takeover <change> --mode resume|reset`; do not reclaim or delete silently.
 - **`blocked_exception` / `sdo:blocked` / `sdo:conflict`:** surface the seam flaw, ambiguity, or conflict details for human resolution.
 - **Pending contract drift / duplicate Spec PRs / shared-surface overlaps:** summarize findings from `sdo conflicts --json`.
 

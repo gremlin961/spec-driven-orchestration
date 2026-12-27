@@ -172,6 +172,47 @@ describe("parseArgs valid invocations", () => {
     });
   });
 
+  it("parses takeover with mode, stale-after, force, harness, agent, reason, dry-run", () => {
+    expect(expectCommand(["takeover", "my-change"])).toEqual({
+      command: "takeover",
+      json: false,
+      change: "my-change",
+      staleAfterMs: DEFAULT_STALE_AFTER_MS,
+      force: false,
+      dryRun: false,
+    });
+    expect(
+      expectCommand([
+        "takeover",
+        "my-change",
+        "--mode",
+        "reset",
+        "--stale-after",
+        "12h",
+        "--force",
+        "--harness",
+        "t3-code",
+        "--agent",
+        "worker-2",
+        "--reason",
+        "original agent crashed",
+        "--dry-run",
+        "--json",
+      ]),
+    ).toEqual({
+      command: "takeover",
+      json: true,
+      change: "my-change",
+      mode: "reset",
+      staleAfterMs: 12 * 60 * 60_000,
+      force: true,
+      harness: "t3-code",
+      agent: "worker-2",
+      reason: "original agent crashed",
+      dryRun: true,
+    });
+  });
+
   it("parses brief", () => {
     expect(expectCommand(["brief", "my-change", "--offline", "--json"])).toEqual({
       command: "brief",
@@ -220,6 +261,8 @@ describe("parseArgs usage errors", () => {
   it("rejects invalid durations", () => {
     expect(expectError(["status", "--stale-after", "24x"])).toMatch(/Invalid --stale-after duration/);
     expect(expectError(["status", "--stale-after", "0h"])).toMatch(/Invalid --stale-after duration/);
+    expect(expectError(["takeover", "my-change", "--stale-after", "bad"])).toMatch(/Invalid --stale-after duration/);
+    expect(expectError(["takeover", "my-change", "--mode", "steal"])).toMatch(/Invalid --mode 'steal'/);
   });
 
   it("rejects missing change arguments and extra positionals", () => {

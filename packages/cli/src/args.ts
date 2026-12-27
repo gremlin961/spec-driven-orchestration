@@ -7,6 +7,7 @@ export const COMMAND_NAMES = [
   "conflicts",
   "check",
   "claim",
+  "takeover",
   "brief",
 ] as const;
 
@@ -92,6 +93,21 @@ export interface ClaimCommand {
   dryRun: boolean;
 }
 
+export type TakeoverMode = "resume" | "reset";
+
+export interface TakeoverCommand {
+  command: "takeover";
+  json: boolean;
+  change: ChangeId;
+  mode?: TakeoverMode;
+  staleAfterMs: number;
+  force: boolean;
+  harness?: string;
+  agent?: string;
+  reason?: string;
+  dryRun: boolean;
+}
+
 export interface BriefCommand {
   command: "brief";
   json: boolean;
@@ -106,6 +122,7 @@ export type ParsedCommand =
   | ConflictsCommand
   | CheckCommand
   | ClaimCommand
+  | TakeoverCommand
   | BriefCommand;
 
 export type ParseArgsResult =
@@ -148,6 +165,16 @@ const COMMAND_FLAGS: Readonly<Record<CommandName, Record<string, FlagSpec>>> = {
     "--json": { kind: "boolean", prop: "json" },
     "--harness": { kind: "string", prop: "harness" },
     "--agent": { kind: "string", prop: "agent" },
+    "--dry-run": { kind: "boolean", prop: "dryRun" },
+  },
+  takeover: {
+    "--json": { kind: "boolean", prop: "json" },
+    "--mode": { kind: "string", prop: "mode" },
+    "--stale-after": { kind: "string", prop: "staleAfter" },
+    "--force": { kind: "boolean", prop: "force" },
+    "--harness": { kind: "string", prop: "harness" },
+    "--agent": { kind: "string", prop: "agent" },
+    "--reason": { kind: "string", prop: "reason" },
     "--dry-run": { kind: "boolean", prop: "dryRun" },
   },
   brief: {
@@ -419,6 +446,51 @@ export function parseArgs(argv: readonly string[]): ParseArgsResult {
         },
       };
     }
+    case "takeover": {
+      const changeCheck = requirePositionalChange(command, positionals);
+      if (!changeCheck.ok) {
+        return error(changeCheck.message);
+      }
+      let mode: TakeoverMode | undefined;
+      const rawMode = values["mode"];
+      if (typeof rawMode === "string") {
+        if (rawMode !== "resume" && rawMode !== "reset") {
+          return error(
+            `Invalid --mode '${rawMode}' for 'sdo takeover' (expected 'resume' or 'reset')`,
+          );
+        }
+        mode = rawMode;
+      }
+      let staleAfterMs = DEFAULT_STALE_AFTER_MS;
+      const rawDuration = values["staleAfter"];
+      if (typeof rawDuration === "string") {
+        const parsedDuration = parseDurationMs(rawDuration);
+        if (parsedDuration === null) {
+          return error(
+            `Invalid --stale-after duration '${rawDuration}' (expected e.g. 30m, 12h, 24h, 7d)`,
+          );
+        }
+        staleAfterMs = parsedDuration;
+      }
+      const harness = values["harness"];
+      const agent = values["agent"];
+      const reason = values["reason"];
+      return {
+        kind: "command",
+        command: {
+          command: "takeover",
+          json,
+          change: changeCheck.change,
+          ...(mode !== undefined ? { mode } : {}),
+          staleAfterMs,
+          force: values["force"] === true,
+          dryRun: values["dryRun"] === true,
+          ...(typeof harness === "string" ? { harness } : {}),
+          ...(typeof agent === "string" ? { agent } : {}),
+          ...(typeof reason === "string" ? { reason } : {}),
+        },
+      };
+    }
     case "brief": {
       const changeCheck = requirePositionalChange(command, positionals);
       if (!changeCheck.ok) {
@@ -449,6 +521,7 @@ Commands:
   conflicts  Report structural overlaps and contract drift
   check      Run the composite pre-PR and CI verification gate
   claim      Atomically acquire a change lease and open a Draft PR
+  takeover   Reclaim a stale or orphaned change lease via CAS handoff (resume|reset)
   brief      Print a deterministic, harness-agnostic handoff brief for a change
 
 Options:
@@ -489,6 +562,13 @@ Exits 1 when any gate fails.
 
 Atomically acquire the sdo/impl/<change> lease branch and open a Draft PR with an
 sdo:v1 metadata trailer. Exits 1 when offline, not ready, or already claimed.
+`,
+  takeover: `Usage: sdo takeover <change> [--mode resume|reset] [--stale-after <duration>] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]
+
+Operator-gated CAS handoff for reclaiming stale or orphaned sdo/impl/<change> leases.
+--mode resume (default for stale PRs): pushes a handoff commit via CAS and updates the PR trailer.
+--mode reset (default for orphaned refs): CAS-deletes the remote ref first, closes any stale PR, and re-claims off origin/main.
+Refuses active leases unless --force is explicitly passed.
 `,
   brief: `Usage: sdo brief <change> [--json] [--offline]
 

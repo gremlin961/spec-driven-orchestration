@@ -1,12 +1,15 @@
 import type { SdoPrMeta } from "@sdo/core";
 import {
+  deleteLeaseBranchWithExpectedSha,
   execCommandRunner,
   pushLeaseBranch,
+  pushLeaseBranchWithExpectedSha,
   type ChecksState,
   type CommandRunner,
   type CreatePrInput,
   type ForgeAdapter,
   type GitHubForgeAdapterOptions,
+  type LeaseDeleteResult,
   type LeasePushResult,
   type PullRequestSummary,
   type RemoteBranchRef,
@@ -523,6 +526,34 @@ export class GitHubForgeAdapter implements ForgeAdapter {
     );
   }
 
+  async pushBranchWithExpectedSha(
+    branch: string,
+    localRef: string,
+    expectedRemoteSha: string,
+  ): Promise<LeasePushResult> {
+    return pushLeaseBranchWithExpectedSha(
+      this.runner,
+      this.cwd,
+      this.remote,
+      branch,
+      localRef,
+      expectedRemoteSha,
+    );
+  }
+
+  async deleteRemoteBranchWithExpectedSha(
+    branch: string,
+    expectedRemoteSha: string,
+  ): Promise<LeaseDeleteResult> {
+    return deleteLeaseBranchWithExpectedSha(
+      this.runner,
+      this.cwd,
+      this.remote,
+      branch,
+      expectedRemoteSha,
+    );
+  }
+
   async createDraftPullRequest(input: CreatePrInput): Promise<PullRequestSummary> {
     const args = [
       "pr",
@@ -623,5 +654,33 @@ export class GitHubForgeAdapter implements ForgeAdapter {
       ),
       "gh pr edit",
     );
+  }
+
+  async commentOnPullRequest(prId: string, body: string): Promise<void> {
+    const number = parsePrNumber(prId);
+    requireSuccess(
+      await this.runner(
+        "gh",
+        ["pr", "comment", String(number), "--body-file", "-"],
+        { cwd: this.cwd, stdin: body },
+      ),
+      "gh pr comment",
+    );
+  }
+
+  async closePullRequest(prId: string, comment?: string): Promise<void> {
+    const number = parsePrNumber(prId);
+    const args = ["pr", "close", String(number)];
+    if (comment !== undefined && comment.length > 0) {
+      args.push("--comment", comment);
+    }
+    const result = await this.runner("gh", args, { cwd: this.cwd });
+    if (result.exitCode !== 0) {
+      const combined = `${result.stderr}\n${result.stdout}`.toLowerCase();
+      if (/already closed|is closed|cannot be closed/.test(combined)) {
+        return;
+      }
+      requireSuccess(result, "gh pr close");
+    }
   }
 }

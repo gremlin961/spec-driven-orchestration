@@ -3,6 +3,7 @@ name: SDO Check
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -52,6 +53,14 @@ jobs:
         run: openspec validate --archived --strict
 
       - name: Run SDO composite check
-        run: pnpm sdo check --ci
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [[ "${GITHUB_HEAD_REF}" =~ ^sdo/(spec|impl|chore)/([a-z0-9]+(-[a-z0-9]+)*)$ ]]; then
+            SDO_CHANGE="${BASH_REMATCH[2]}"
+            echo "Running change-scoped online SDO gate for '${SDO_CHANGE}'"
+            pnpm sdo check "${SDO_CHANGE}" --ci
+          else
+            echo "Running committed-tree offline SDO gate (event=${GITHUB_EVENT_NAME}, head=${GITHUB_HEAD_REF:-main})"
+            pnpm sdo check --ci --offline
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

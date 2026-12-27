@@ -8,7 +8,8 @@ export type SdoMcpToolName =
   | "sdo_conflicts"
   | "sdo_check"
   | "sdo_brief"
-  | "sdo_claim";
+  | "sdo_claim"
+  | "sdo_takeover";
 
 export interface McpToolDefinition {
   name: SdoMcpToolName;
@@ -94,6 +95,20 @@ const claimArgsSchema = z
     change: changeIdSchema,
     harness: z.string().min(1).optional(),
     agent: z.string().min(1).optional(),
+    dryRun: z.boolean().default(true),
+  })
+  .strict();
+
+const takeoverArgsSchema = z
+  .object({
+    cwd: cwdSchema,
+    change: changeIdSchema,
+    mode: z.enum(["resume", "reset"]).optional(),
+    staleAfter: z.string().min(1).optional(),
+    force: z.boolean().optional(),
+    harness: z.string().min(1).optional(),
+    agent: z.string().min(1).optional(),
+    reason: z.string().min(1).optional(),
     dryRun: z.boolean().default(true),
   })
   .strict();
@@ -260,6 +275,62 @@ export const SDO_MCP_TOOLS: readonly McpToolDefinition[] = [
           default: true,
           description:
             "Defaults to true (validation only, zero mutations). Set to false to perform the live atomic lease push and Draft PR creation.",
+        },
+      },
+    },
+  },
+  {
+    name: "sdo_takeover",
+    description:
+      "Validate or perform an operator-gated CAS handoff for a stale or orphaned sdo/impl/<change> lease (`resume` in place or `reset` off origin/main). SAFE BY DEFAULT: dryRun defaults to true so zero mutations occur unless dryRun: false is passed explicitly.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["change"],
+      properties: {
+        cwd: CWD_SCHEMA,
+        change: {
+          type: "string",
+          pattern: CHANGE_ID_REGEX.source,
+          description: "Change id whose stale or orphaned lease is being taken over.",
+        },
+        mode: {
+          type: "string",
+          enum: ["resume", "reset"],
+          description:
+            "Takeover mode: 'resume' (default for stale PRs) hands off in place via CAS push; 'reset' (default for orphaned refs) CAS-deletes the remote ref, closes any stale PR, and re-claims off origin/main.",
+        },
+        staleAfter: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Staleness threshold duration such as 30m, 12h, 24h, or 7d (default 24h).",
+        },
+        force: {
+          type: "boolean",
+          description:
+            "Explicitly authorize taking over an active (non-stale) lease. Defaults to false.",
+        },
+        harness: {
+          type: "string",
+          minLength: 1,
+          description: "Harness name recorded in the sdo:v1 PR trailer.",
+        },
+        agent: {
+          type: "string",
+          minLength: 1,
+          description: "Agent id recorded as agent_id in the sdo:v1 PR trailer.",
+        },
+        reason: {
+          type: "string",
+          minLength: 1,
+          description: "Optional human-readable handoff reason recorded in the PR audit comment.",
+        },
+        dryRun: {
+          type: "boolean",
+          default: true,
+          description:
+            "Defaults to true (validation only, zero mutations). Set to false only with explicit operator authorization to perform live CAS takeover.",
         },
       },
     },
@@ -458,6 +529,32 @@ export async function executeSdoMcpTool(
       }
       if (args.agent !== undefined) {
         argv.push("--agent", args.agent);
+      }
+      if (args.dryRun) argv.push("--dry-run");
+      return runToolCli(argv, args.cwd, options);
+    }
+    case "sdo_takeover": {
+      const validated = validateArgs(name, takeoverArgsSchema, rawArgs);
+      if (!validated.ok) return validated.result;
+      const args = validated.data;
+      const argv = ["takeover", args.change, "--json"];
+      if (args.mode !== undefined) {
+        argv.push("--mode", args.mode);
+      }
+      if (args.staleAfter !== undefined) {
+        argv.push("--stale-after", args.staleAfter);
+      }
+      if (args.force === true) {
+        argv.push("--force");
+      }
+      if (args.harness !== undefined) {
+        argv.push("--harness", args.harness);
+      }
+      if (args.agent !== undefined) {
+        argv.push("--agent", args.agent);
+      }
+      if (args.reason !== undefined) {
+        argv.push("--reason", args.reason);
       }
       if (args.dryRun) argv.push("--dry-run");
       return runToolCli(argv, args.cwd, options);

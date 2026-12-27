@@ -731,4 +731,111 @@ describe("detectPortfolioConflicts: filtering and clean portfolios", () => {
       report.findings.filter((finding) => finding.kind === "shared-surface-overlap"),
     ).toEqual([]);
   });
+
+  it("excludes downstream-owned contract-drift and upstream-contract-archived errors when targetChange is the upstream while keeping pending-contract-drift warnings", () => {
+    const staleHash: ContractHash =
+      "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+
+    // Case 1: committed upstream contract changed -> contract-drift belongs to downstream 'beta'
+    const driftSnapshot = buildPortfolioSnapshot({
+      mainChanges: [
+        rawChange("alpha", mainProvenance(), {
+          designMarkdown: "## Interface Contracts\n\n```ts\nexport type A = 2;\n```\n",
+        }),
+        rawChange("beta", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "alpha", mode: "contract", reason: "uses alpha" }],
+          }),
+        }),
+      ],
+      archivedChanges: [],
+      openSpecPrChanges: [],
+      openImplAmendments: [],
+    });
+
+    const alphaDrift = detectPortfolioConflicts({
+      snapshot: driftSnapshot,
+      openImplPrs: [implPrState("beta", 71, "sam", { alpha: staleHash })],
+      targetChange: "alpha",
+    });
+    expect(alphaDrift.hasErrors).toBe(false);
+    expect(alphaDrift.findings.some((f) => f.kind === "contract-drift")).toBe(false);
+
+    const betaDrift = detectPortfolioConflicts({
+      snapshot: driftSnapshot,
+      openImplPrs: [implPrState("beta", 71, "sam", { alpha: staleHash })],
+      targetChange: "beta",
+    });
+    expect(betaDrift.hasErrors).toBe(true);
+    expect(betaDrift.findings.some((f) => f.kind === "contract-drift")).toBe(true);
+
+    // Case 2: upstream archived -> upstream-contract-archived belongs to downstream 'beta'
+    const archivedSnapshot = buildPortfolioSnapshot({
+      mainChanges: [
+        rawChange("beta", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "alpha", mode: "contract", reason: "uses alpha" }],
+          }),
+        }),
+      ],
+      archivedChanges: ["alpha"],
+      openSpecPrChanges: [],
+      openImplAmendments: [],
+    });
+
+    const alphaArchived = detectPortfolioConflicts({
+      snapshot: archivedSnapshot,
+      openImplPrs: [implPrState("beta", 72, "sam", { alpha: staleHash })],
+      targetChange: "alpha",
+    });
+    expect(alphaArchived.hasErrors).toBe(false);
+    expect(
+      alphaArchived.findings.some((f) => f.kind === "upstream-contract-archived"),
+    ).toBe(false);
+
+    const betaArchived = detectPortfolioConflicts({
+      snapshot: archivedSnapshot,
+      openImplPrs: [implPrState("beta", 72, "sam", { alpha: staleHash })],
+      targetChange: "beta",
+    });
+    expect(betaArchived.hasErrors).toBe(true);
+    expect(
+      betaArchived.findings.some((f) => f.kind === "upstream-contract-archived"),
+    ).toBe(true);
+
+    // Case 3: in-flight upstream Impl amendment -> pending-contract-drift warning remains visible on upstream 'alpha'
+    const pendingSnapshot = buildPortfolioSnapshot({
+      mainChanges: [
+        rawChange("alpha", mainProvenance(), {
+          designMarkdown: "## Interface Contracts\n\n```ts\nexport type A = 1;\n```\n",
+        }),
+        rawChange("beta", mainProvenance(), {
+          manifest: manifestYaml({
+            dependsOn: [{ change: "alpha", mode: "contract", reason: "uses alpha" }],
+          }),
+        }),
+      ],
+      archivedChanges: [],
+      openSpecPrChanges: [],
+      openImplAmendments: [
+        {
+          change: "alpha",
+          prNumber: 73,
+          prUrl: "https://github.com/o/r/pull/73",
+          author: "alice",
+          headSha: "abc1234",
+          specs: [],
+          designMarkdown: "## Interface Contracts\n\n```ts\nexport type A = 2;\n```\n",
+        },
+      ],
+    });
+    const alphaMainHash = pendingSnapshot.changes.find((c) => c.change === "alpha")!.contractHash;
+    const alphaPending = detectPortfolioConflicts({
+      snapshot: pendingSnapshot,
+      openImplPrs: [implPrState("beta", 74, "sam", { alpha: alphaMainHash })],
+      targetChange: "alpha",
+    });
+    expect(alphaPending.hasErrors).toBe(false);
+    expect(alphaPending.findings.some((f) => f.kind === "pending-contract-drift")).toBe(true);
+  });
 });

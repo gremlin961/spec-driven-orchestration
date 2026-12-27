@@ -13,8 +13,12 @@ The repository SHALL ship `skills/sdo-execute/SKILL.md` describing a determinist
 - **THEN** it includes valid frontmatter (`name: sdo-execute`, `description`) and step-by-step instructions covering: pre-flight `sdo ready` / `sdo brief`, atomic lease acquisition via `sdo claim`, implementation via `openspec-apply-change`, mid-flight contract amendment flagging via `sdo conflicts`, merge-not-rebase syncing with `origin/main`, mandatory `contract` reconciliation verification via `sdo check`, archiving via `openspec-archive-change`, and stopping after marking the PR ready for human merge
 
 ### Requirement: GitHub Actions SDO verification workflow
-The repository SHALL provide `.github/workflows/sdo-check.yml` running automated verification on pull requests and pushes to `main`.
+The repository SHALL provide `.github/workflows/sdo-check.yml` running automated verification on pull requests (including Draft-to-Ready transitions) and pushes to `main` without cross-PR CI deadlocks.
 
 #### Scenario: CI workflow validates packages, custom schema, OpenSpec, and SDO check
-- **WHEN** a pull request targeting `main` or a push to `main` triggers `.github/workflows/sdo-check.yml`
-- **THEN** the workflow installs Node `24` and `pnpm`, installs workspace dependencies with frozen lockfile, installs `@fission-ai/openspec`, runs `pnpm verify`, runs `openspec schema validate sdo`, runs `openspec validate --all --strict` and `openspec validate --archived --strict`, and runs `pnpm sdo check --ci --offline` (or online with `GITHUB_TOKEN` when available) without auto-publishing any package
+- **WHEN** a pull request targeting `main` is opened, synchronized, reopened, or marked `ready_for_review` from an `sdo/{spec,impl,chore}/<change>` branch
+- **THEN** `.github/workflows/sdo-check.yml` installs Node `24`, `pnpm`, workspace dependencies (`--frozen-lockfile`), and `@fission-ai/openspec`, runs `pnpm verify`, `openspec schema validate sdo`, `openspec validate --all --strict`, and `openspec validate --archived --strict`, and runs `pnpm sdo check <change> --ci` online with `GH_TOKEN` (failing closed if forge access is unavailable) without auto-publishing any package
+
+#### Scenario: CI workflow runs offline committed-tree check on `push` to `main` and non-SDO pull requests
+- **WHEN** a push lands on `main` or a pull request originates from a non-`sdo/*` branch
+- **THEN** `.github/workflows/sdo-check.yml` runs `pnpm sdo check --ci --offline` so committed DAG/OpenSpec validation runs without failing `main` due to unreconciled open downstream Draft PRs
