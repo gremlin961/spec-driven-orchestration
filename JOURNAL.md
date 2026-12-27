@@ -1,5 +1,19 @@
 # JOURNAL.md
 
+## 2026-12-27 — Wave 2 Implementation: `github-forge-adapter` (PR #6)
+
+- **Delivered:**
+  - New `@sdo/forge` package (`packages/forge/`) depending on `@sdo/core` (`workspace:*`) and `yaml`, with TypeScript/ESM/Vitest conventions matching `packages/core/`.
+  - PR metadata trailer codec (`parseSdoPrTrailer`, `upsertSdoPrTrailer`) parsing `<!-- sdo:v1 ... -->` YAML blocks with forward-compatible unknown-key tolerance, strict validation of known fields/contract hashes, and prose-preserving upsert.
+  - `ForgeAdapter` contract + `execFile`-based injectable `CommandRunner`, `GitHubForgeAdapter` (paginated open-PR GraphQL scan with mixed `CheckRun`/`StatusContext` check normalization, `openspec/`-scoped changed files, ref file reads returning `null` on 404, paginated remote lease branch listing, atomic `--force-with-lease` CAS push with `already-claimed` detection, Draft PR creation, trailer updates via stdin), and `GitOnlyAdapter` offline fallback (`availability: "offline"`, local `origin/*` ref reading, explicit offline errors on PR mutations).
+  - Deterministic `derivePortfolioState` covering all 9 lifecycle states, provenance, lease ownership (`author` + trailer `harness`/`agent_id`), offline conservative gating (`forge-offline`), `contract` reconciliation gate before `ready_for_review`, `staleAfterMs` (default 24h), and `orphanGraceMs` (default 10m).
+  - 47 Vitest unit tests with mocked `CommandRunner` and deterministic fixtures; archived `github-forge-adapter` into `openspec/specs/forge-adapter/spec.md` and `openspec/specs/lease-state-machine/spec.md`.
+- **Lessons:**
+  - `gh api graphql` can exit 0 while returning `{ errors: [...] }`; parse the JSON envelope and surface GraphQL error messages explicitly.
+  - `gh pr view --json body` should be parsed as JSON rather than `--jq .body` to preserve exact body whitespace when upserting trailers; write updates via `gh pr edit --body-file -` over stdin.
+  - `statusCheckRollup.contexts.nodes` mixes `CheckRun` (`status`/`conclusion`) and `StatusContext` (`state`) union members; normalize both explicitly with failure > pending > passing/unknown precedence.
+  - Forge package typecheck/test can resolve `@sdo/core` source via tsconfig `paths` and Vitest alias so `pnpm verify` works before `dist/` exists, while `tsconfig.build.json` uses the built `@sdo/core` declaration output in topological `pnpm -r build` order.
+
 ## 2026-12-27 — Wave 2 Implementation: `delta-conflict-checker` (PR #5)
 
 - **Delivered:**
