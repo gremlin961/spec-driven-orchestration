@@ -1,0 +1,11 @@
+version: 1
+# portfolio: v0-wedge
+lane: feature # feature (2-PR) | chore (1-PR, requires skip_specs: true in .openspec.yaml)
+depends_on: []
+  # - change: upstream-change-id
+  #   mode: hard # hard (default, archived on main) | contract (opt-in, spec merged on main)
+  #   reason: "Short explanation of why this dependency exists"
+shared_surfaces: []
+  # - ".github/workflows/*"
+contract_files: []
+  # Optional relative POSIX paths of type/stub files allowed in the Spec PR

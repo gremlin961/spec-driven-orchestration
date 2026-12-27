@@ -1,0 +1,114 @@
+name: sdo
+version: 1
+description: Spec-Driven Orchestration workflow - proposal → coordination + specs → design → tasks
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining motivation, scope, non-goals, and capabilities
+    template: proposal.md
+    instruction: |
+      Create the proposal document that establishes WHY this change is needed and its boundaries.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity.
+      - **What Changes**: Specific bullet list of changes. Mark breaking changes with **BREAKING**.
+      - **Non-Goals**: Explicit out-of-scope items (especially work owned by sibling or downstream changes).
+      - **Capabilities**:
+        - **New Capabilities**: Kebab-case capability paths creating `specs/<capability-path>/spec.md`.
+        - **Modified Capabilities**: Exact existing paths under `openspec/specs/` whose requirements are changing.
+      - **Impact**: Affected files/packages, cross-change dependencies (`hard` vs. `contract`), and `shared_surfaces`.
+
+      Every change must either declare at least one capability or set `skip_specs: true`
+      in `.openspec.yaml` (for `lane: chore` changes with no spec-level behavior change).
+    requires: []
+
+  - id: coordination
+    generates: coordination.yaml
+    description: Declarative per-change SDO coordination manifest (lane, dependencies, shared surfaces)
+    template: coordination.yaml
+    instruction: |
+      Create `coordination.yaml` declaring this change's orchestration metadata.
+      Never put SDO metadata into `.openspec.yaml` or a central portfolio file.
+
+      Required fields:
+      - `version: 1`
+      - `lane`: `feature` (2-PR: `sdo/spec/<change>` then `sdo/impl/<change>`) or `chore` (1-PR: `sdo/chore/<change>`, requires `skip_specs: true` in `.openspec.yaml`)
+
+      Optional fields:
+      - `portfolio`: Logical grouping tag (e.g., `v0-wedge`, `auth-v2`)
+      - `depends_on`: List of `{ change, mode, reason }` objects:
+        - `mode: hard` (default): Unblocks only after upstream is archived on `main`.
+        - `mode: contract` (explicit opt-in): Unblocks once upstream's Spec PR merges to `main` with a non-empty `## Interface Contracts` section in `design.md`; requires reconciliation after upstream's Impl PR archives.
+      - `shared_surfaces`: High-contention globs checked for concurrent overlap.
+      - `contract_files`: Relative POSIX paths of opt-in type/stub files included in the Spec PR (default: `[]`).
+    requires:
+      - proposal
+
+  - id: specs
+    generates: "specs/**/*.md"
+    description: Detailed behavior specifications (delta specs) for each declared capability
+    template: spec.md
+    instruction: |
+      Create one delta specification file per capability listed in `proposal.md` at
+      `specs/<capability-path>/spec.md`.
+
+      Format rules:
+      - New capabilities MUST start with `## Purpose` (50+ characters, 1-2 sentences).
+      - Use `## ADDED Requirements`, `## MODIFIED Requirements`, `## REMOVED Requirements`, or `## RENAMED Requirements`.
+      - Each requirement: `### Requirement: <name>` using SHALL/MUST normative language.
+      - Each scenario: `#### Scenario: <name>` (exactly 4 hashtags) with `- **WHEN**` and `- **THEN**`.
+      - Every requirement MUST have at least one scenario.
+      - Focus on observable behavior and contracts, not internal implementation details.
+    requires:
+      - proposal
+
+  - id: design
+    generates: design.md
+    description: Technical design and locked Interface Contracts seam for cross-workstream coordination
+    template: design.md
+    instruction: |
+      Create `design.md` explaining HOW the change is built and pinning down cross-workstream seams.
+
+      Sections:
+      - **Context**: Current state and constraints (reference `proposal.md` rather than restating motivation).
+      - **Goals / Non-Goals**: Design-level boundaries.
+      - **Decisions**: Key technical choices, rationale, and alternatives considered.
+      - **Interface Contracts**: REQUIRED whenever this change exposes interfaces consumed by sibling or downstream changes (and mandatory for any change targeted by a `contract` dependency). Pin down observable types, function signatures, file schemas, CLI/API shapes, and invariants cleanly so parallel agents cannot diverge.
+      - **Risks / Trade-offs**: `[Risk] → Mitigation`.
+    requires:
+      - proposal
+      - coordination
+
+  - id: tasks
+    generates: tasks.md
+    description: Trackable implementation checklist with verification criteria and reconciliation gate
+    template: tasks.md
+    instruction: |
+      Create `tasks.md` breaking implementation into small, ordered, verifiable tasks.
+
+      **IMPORTANT:** Follow the checkbox format `- [ ] X.Y Task description` under `## N. Group` headings.
+      Every task MUST state how to verify completion (test, command, or observable output).
+
+      If `coordination.yaml` declares ANY `depends_on` edge with `mode: contract`, include a
+      final `## Reconciliation & Archive` section verifying that:
+      - Upstream `contract` dependencies are archived on `main`.
+      - `origin/main` has been merged (never rebased) into `sdo/impl/<change>`.
+      - Local stubs/assumptions have been reconciled against landed upstream code and `upstream_contracts` hashes refreshed.
+      - All verification commands pass before archiving.
+    requires:
+      - specs
+      - design
+      - coordination
+
+apply:
+  requires:
+    - tasks
+  tracks: tasks.md
+  instruction: |
+    Execute Phase 2 implementation under the SDO protocol:
+    1. Confirm you are in a fresh worktree off `origin/main` on `sdo/impl/<change>` and that the atomic branch lease and Draft PR (with `<!-- sdo:v1 ... -->` trailer) exist.
+    2. Work through `tasks.md` in order, checking off `- [x]` items as each verification passes.
+    3. If implementation uncovers a seam or contract flaw, update `design.md` (`## Interface Contracts`) and/or `specs/` on this branch and flag downstream contract drift.
+    4. Sync with `git fetch origin && git merge origin/main` (always `merge`, never `rebase`, after pushing a Draft PR).
+    5. If `coordination.yaml` has `contract` dependencies, do not mark ready-for-review until upstream Impl PRs are archived on `main`, merged into this branch, reconciled, and re-verified.
+    6. Run repo verification (`pnpm verify` and `openspec validate --all --strict`), archive via `openspec archive`, re-verify, confirm all CI checks are green, mark the PR ready for review, and STOP for human merge.

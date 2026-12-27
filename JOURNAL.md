@@ -1,5 +1,16 @@
 # JOURNAL.md
 
+## 2026-12-27 — Wave 1 Implementation: `sdo-schema-and-core` (PR #2)
+
+- **Delivered:**
+  - Project-local custom OpenSpec schema at `openspec/schemas/sdo/` (`schema.yaml` + 5 templates), validated cleanly with stock OpenSpec `1.11.0`, and switched `openspec/config.yaml` default schema to `sdo`.
+  - Root `pnpm` TypeScript workspace (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`) with `pnpm verify` (`typecheck` + `vitest` + `build`).
+  - Stateless `@sdo/core` library (`packages/core/`) implementing `coordination.yaml` Zod validation, multi-source DAG resolution (`hard`/`contract` modes, conservative `open-spec-pr` gating, cycle/dangling detection, waves, Mermaid rendering), deterministic `## Interface Contracts` extraction & `SDO-CONTRACT-V1` SHA-256 contract hashing, and shared SDO protocol constants (`SDO_BRANCH_PREFIXES`, `SDO_TRAILER_VERSION`, `SdoPrMeta`).
+  - Archived `sdo-schema-and-core` into `openspec/specs/sdo-schema/spec.md`, `openspec/specs/sdo-core/spec.md`, and `openspec/changes/archive/`.
+- **Lessons:**
+  - `pnpm 12.14.0` blocks postinstall scripts by default (`ERR_PNPM_IGNORED_BUILDS` for `esbuild` under Vitest) and uses `allowBuilds: { esbuild: true }` in `pnpm-workspace.yaml` (not the legacy `onlyBuiltDependencies` key).
+  - Stock OpenSpec `1.11.0` validates custom project-local schemas cleanly via `openspec schema validate sdo` while continuing to validate pre-existing changes using their own `.openspec.yaml` `schema` pin.
+
 ## 2026-12-27 — Repository Bootstrap & SDO v0 Architecture Lock-In
 
 - **Context:** Initialized `spec-driven-orchestration` to formalize **Spec-Driven Orchestration (SDO)** as a strictly additive multi-workstream coordination layer on top of stock OpenSpec (`1.11.0`).
@@ -10,4 +21,3 @@
   4. **Strict Change-Level Concurrency:** Deliberately excluded task-slice PR claims (`tasks: [1..3]`) from v0 to preserve the 1:1 branch mutex, prevent `tasks.md` conflicts, and keep interface seams explicit at change boundaries.
   5. **Dual Dependency Modes:** Supported `hard` (code-gated, default) and `contract` (spec-gated, explicit opt-in with mandatory reconciliation gate before `ready-for-review`).
 - **Artifacts Created:** Initialized Git (`main`), OpenSpec (`openspec/`), `AGENTS.md`, `STATE.md`, `JOURNAL.md`, `README.md`, `docs/architecture.md`, `docs/upstream-openspec-rfc.md`, and runbook stubs.
-- **Next:** Configure GitHub remote (if pushing PRs) and start Phase 1 Spec PR for `sdo-schema-and-core`.
