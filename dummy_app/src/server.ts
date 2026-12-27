@@ -7,6 +7,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { createAnalyticsRoutes } from "./analytics.js";
 import { InMemoryAnalyticsStore, InMemoryLinkStore } from "./store.js";
+import { createShortenerRoutes } from "./shortener.js";
 import type {
   AnalyticsStore,
   HttpMethod,
@@ -279,6 +280,7 @@ export function createDefaultServer(
     linkStore,
     analyticsStore,
     routes: [
+      ...createShortenerRoutes(linkStore, analyticsStore),
       ...createAnalyticsRoutes(linkStore, analyticsStore),
       ...defaultRoutes,
       ...(options.routes ?? []),

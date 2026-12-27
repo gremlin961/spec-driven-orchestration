@@ -22,3 +22,7 @@ export {
   createLinkPulseServer,
   sendJson,
 } from "./server.js";
+export {
+  createShortenerRoutes,
+  type ShortenerRoutesOptions,
+} from "./shortener.js";
