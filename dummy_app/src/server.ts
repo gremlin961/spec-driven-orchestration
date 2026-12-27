@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createAnalyticsRoutes } from "./analytics.js";
 import { InMemoryAnalyticsStore, InMemoryLinkStore } from "./store.js";
 import type {
   AnalyticsStore,
@@ -272,10 +273,16 @@ export function createLinkPulseServer(
 export function createDefaultServer(
   options: Partial<LinkPulseServerOptions> = {},
 ): LinkPulseApp {
+  const linkStore = options.linkStore ?? new InMemoryLinkStore();
+  const analyticsStore = options.analyticsStore ?? new InMemoryAnalyticsStore();
   return createLinkPulseServer({
-    linkStore: options.linkStore ?? new InMemoryLinkStore(),
-    analyticsStore: options.analyticsStore ?? new InMemoryAnalyticsStore(),
-    routes: [...defaultRoutes, ...(options.routes ?? [])],
+    linkStore,
+    analyticsStore,
+    routes: [
+      ...createAnalyticsRoutes(linkStore, analyticsStore),
+      ...defaultRoutes,
+      ...(options.routes ?? []),
+    ],
     middlewares: [...defaultMiddlewares, ...(options.middlewares ?? [])],
   });
 }
