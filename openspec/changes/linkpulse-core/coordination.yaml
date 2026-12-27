@@ -1,0 +1,9 @@
+version: 1
+portfolio: linkpulse
+lane: feature
+depends_on: []
+shared_surfaces:
+  - "pnpm-workspace.yaml"
+  - "pnpm-lock.yaml"
+  - "dummy_app/src/server.ts"
+contract_files: []
