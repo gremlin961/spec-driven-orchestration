@@ -1,0 +1,13 @@
+version: 1
+portfolio: v0-wedge
+lane: feature
+depends_on: []
+shared_surfaces:
+  - ".github/workflows/sdo-check.yml"
+  - "packages/forge/src/adapter.ts"
+  - "packages/cli/src/args.ts"
+  - "packages/cli/src/index.ts"
+  - "packages/mcp/src/tools.ts"
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []
