@@ -1,0 +1,23 @@
+{
+  "name": "@sdo/conflicts",
+  "version": "0.0.1",
+  "description": "Stateless 3-source portfolio snapshot builder and structural delta-spec/contract conflict detector for Spec-Driven Orchestration",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "pnpm --filter @sdo/core build && tsc -p tsconfig.build.json",
+    "typecheck": "pnpm --filter @sdo/core build && tsc -p tsconfig.json --noEmit",
+    "test": "pnpm --filter @sdo/core build && vitest run"
+  },
+  "dependencies": {
+    "@sdo/core": "workspace:*"
+  }
+}
