@@ -4,7 +4,11 @@
 
 ## What This Repo Ships
 - **Custom OpenSpec Schema (`openspec/schemas/sdo/`):** Adds per-change `coordination.yaml` (`hard` vs. `contract` DAG edges, `shared_surfaces`, `lane`) and `## Interface Contracts` seam discipline without patching OpenSpec.
-- **Agent Skills (`skills/sdo-execute/SKILL.md`, plus planned `sdo-plan-portfolio`, `sdo-dispatch`, `sdo-reconcile`):** Composable orchestration loops layered on stock `openspec-*` skills. `sdo-execute` encodes the full Phase 2 lease → implement → reconcile → archive → ready-for-review loop.
+- **Agent Skills (`skills/*/SKILL.md` — complete 4-skill catalog):** Composable orchestration loops layered on stock `openspec-*` skills, validated by `packages/cli/src/skills.test.ts`:
+  - [`skills/sdo-plan-portfolio/SKILL.md`](skills/sdo-plan-portfolio/SKILL.md) — Phase 1 planning: DAG inspection, atomic decomposition (`hard` vs. `contract`), Spec PR creation, human review stop gate.
+  - [`skills/sdo-dispatch/SKILL.md`](skills/sdo-dispatch/SKILL.md) — portfolio control loop: `status`/`ready`/`conflicts` triage, `brief` handoff packets, stale/orphan/blocked surfacing.
+  - [`skills/sdo-execute/SKILL.md`](skills/sdo-execute/SKILL.md) — Phase 2 worker loop: atomic lease → implement → reconcile → archive → ready-for-review.
+  - [`skills/sdo-reconcile/SKILL.md`](skills/sdo-reconcile/SKILL.md) — drift/conflict resolution: merge-not-rebase sync, stub replacement, contract trailer SHA refresh, re-verification.
 - **Stateless TypeScript/Node CLI (`sdo`) & workspace packages:** Zero-daemon, zero-DB tooling:
   - `@sdo/core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher.
   - `@sdo/conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
@@ -46,7 +50,7 @@ Exit codes: `0` success / gates passed; `1` domain failure (invalid DAG, OpenSpe
 6. Satisfy any `contract` reconciliation gate, then `sdo check <change> --json`.
 7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
 
-Agent instructions live in [skills/sdo-execute/SKILL.md](skills/sdo-execute/SKILL.md).
+Agent instructions live under `skills/`: plan with [sdo-plan-portfolio](skills/sdo-plan-portfolio/SKILL.md), dispatch with [sdo-dispatch](skills/sdo-dispatch/SKILL.md), implement with [sdo-execute](skills/sdo-execute/SKILL.md), and resolve drift with [sdo-reconcile](skills/sdo-reconcile/SKILL.md).
 
 ## MCP Server Quickstart (`@sdo/mcp`)
 

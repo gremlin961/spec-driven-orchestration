@@ -14,6 +14,18 @@
   - `tools.ts` validates `.strict()` arguments with Zod and returns structured `isError: true` diagnostics, while `protocol.ts` reserves JSON-RPC `-32602` for malformed `tools/call` params/unknown tools and keeps notifications response-free.
   - `zod` schemas with `.default(...)` (for `sdo_claim` `dryRun`) require `z.ZodTypeAny` + `z.infer` in validation helpers because input/output types differ.
 
+## 2026-12-27 — Wave 4A Implementation: `sdo-orchestration-skills` (PR #11)
+
+- **Delivered:**
+  - `skills/sdo-plan-portfolio/SKILL.md` — Phase 1 planning loop: inspect `sdo graph --json` / `sdo status --json`, decompose atomic changes (`hard` default vs. opt-in `contract` with mandatory `## Interface Contracts`), author artifacts via `openspec-explore` + `openspec-propose`, validate with `openspec validate <change> --type change --strict` + `sdo conflicts`, open `sdo/spec/<change>` PRs with `<!-- sdo:v1 ... -->` trailers, and stop for human review.
+  - `skills/sdo-dispatch/SKILL.md` — portfolio control loop: `sdo status --json`, `sdo ready --json`, `sdo conflicts --json`, self-contained `sdo brief <change> --json` handoff packets, and explicit triage of `needs_reconcile`, stale/orphaned leases, and `blocked_exception` PRs with no-silent-lease-stealing and no-auto-merge guardrails.
+  - `skills/sdo-reconcile/SKILL.md` — drift/conflict loop on `sdo/impl/<change>` Draft PRs: `sdo conflicts <change> --json` diagnosis, `git fetch origin && git merge origin/main` (never rebase pushed Draft PRs), stub-to-landed-code replacement, `openspec-sync-specs` / `openspec-verify-change` composition, `upstream_contracts` trailer SHA refresh, `pnpm verify` + `sdo check <change> --json`, and `sdo:needs-reconcile` removal only when green.
+  - `packages/cli/src/skills.test.ts` — 21 Vitest tests validating the complete 4-skill catalog (`sdo-execute`, `sdo-plan-portfolio`, `sdo-dispatch`, `sdo-reconcile`): directory presence, YAML frontmatter `name`/`description` matching directory name, only valid `sdo` CLI subcommands (`graph`, `status`, `ready`, `conflicts`, `check`, `claim`, `brief`), guardrail invariants (no silent lease stealing, merge-not-rebase, mandatory `contract` reconciliation gate, user-only merges), required skill content, and ~70–130 line concision.
+  - Archived `sdo-orchestration-skills` into `openspec/specs/sdo-orchestration-skills/spec.md`; updated `README.md`, `STATE.md`, and `JOURNAL.md` with the complete 4-skill catalog.
+- **Lessons:**
+  - Skill-contract tests can enforce protocol invariants mechanically: scanning `\bsdo\s+([a-z][a-z-]*)` catches invalid CLI subcommands while prose written as "`sdo` CLI" avoids false positives.
+  - All four skills must state the merge-not-rebase and contract-reconciliation guardrails explicitly (even planning/dispatch skills that do not themselves sync branches) so every harness loading any skill sees the same invariants.
+
 ## 2026-12-27 — Wave 3 Implementation: `sdo-cli-and-execute-skill` (PR #8)
 
 - **Delivered:**
