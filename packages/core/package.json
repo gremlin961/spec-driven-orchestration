@@ -1,6 +1,6 @@
 {
   "name": "@gremlin961/sdo-core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Stateless core library for Spec-Driven Orchestration (manifest validation, multi-source DAG resolution, contract hashing)",
   "license": "MIT",
   "type": "module",

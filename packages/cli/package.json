@@ -1,6 +1,6 @@
 {
   "name": "@gremlin961/sdo-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Stateless sdo CLI: 3-source portfolio loader and graph/status/ready/conflicts/check/claim/takeover/brief/init commands",
   "license": "MIT",
   "type": "module",
