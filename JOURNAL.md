@@ -1,5 +1,13 @@
 # JOURNAL.md
 
+## 2026-12-28 — OIDC Release Automation & Lockstep Versioning: `release-automation`
+
+- **Delivered:**
+  - Added `.github/workflows/release.yml` triggered explicitly on `v[0-9]+.[0-9]+.[0-9]+*` tags or manual `workflow_dispatch` (with `dry_run` option) — preserving `AGENTS.md`'s no-auto-publish-on-merge rule.
+  - Uses Node 24 (`npm >= 11.5.1`), `id-token: write`, zero `NPM_TOKEN`/`NODE_AUTH_TOKEN`, `pnpm pack` (rewriting `workspace:*` → exact semver with unresolved-workspace guard), and native `npm publish <tarball> --access public --provenance` in topological order (`core` → `conflicts` → `forge` → `cli` → `mcp`, idempotently skipping already-published versions), followed by `gh release create --generate-notes`.
+  - Added `scripts/bump-version.mjs` (`pnpm release:bump <patch|minor|major|x.y.z> [--dry-run]`) for lockstep version bumps across all 5 packages.
+  - Added concise lockstep-versioning and OIDC release-reminder rules to `AGENTS.md` (49 lines total, well under the 150-line cap); updated `README.md`, `docs/runbooks/cli-and-forge-adapters.md`, `STATE.md`, and `JOURNAL.md`.
+
 ## 2026-12-27 — npm Packaging & Release Prep: `npm-publishing` (`0.1.0`, MIT)
 
 - **Delivered:**

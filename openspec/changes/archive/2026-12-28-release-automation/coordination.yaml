@@ -1,0 +1,11 @@
+version: 1
+portfolio: v0-wedge
+lane: chore
+depends_on: []
+shared_surfaces:
+  - "AGENTS.md"
+  - "package.json"
+  - "README.md"
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []

@@ -116,14 +116,22 @@ Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
 
 Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim`, `sdo_takeover`, and `sdo_init` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, open a Draft PR, or write scaffolded repository files. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@gremlin961/sdo-mcp`.
 
-## Manual npm Release
+## npm Release Process (OIDC Trusted Publishing)
 
-Merging to `main` never auto-publishes packages. To cut a manual release after bumping versions on `main`:
+Merging to `main` never auto-publishes packages. Releases run via [`.github/workflows/release.yml`](.github/workflows/release.yml) using **npm Trusted Publishing (OIDC)** with Sigstore `--provenance` (no long-lived `NPM_TOKEN` secrets), triggered only by an explicit semver tag (`vX.Y.Z`) or manual `workflow_dispatch`:
 
 ```bash
-pnpm release:pack-check   # runs pnpm verify + npm pack --dry-run across all 5 packages
-pnpm release:publish      # runs pnpm verify + pnpm -r publish --access public --no-git-checks
+# 1. Bump all 5 packages in lockstep (patch | minor | major | x.y.z) on a chore PR
+pnpm release:bump patch --dry-run
+pnpm release:bump patch
+pnpm release:pack-check
+
+# 2. Merge the version-bump PR to main, then tag to trigger OIDC release + GitHub Release
+git checkout main && git pull --ff-only
+git tag v0.1.1 && git push origin v0.1.1
 ```
+
+*(For local emergency publishes without GitHub Actions, `pnpm release:publish` remains available.)*
 
 ## Key Documentation
 - [AGENTS.md](AGENTS.md) — Agent workflow rules and product invariants
