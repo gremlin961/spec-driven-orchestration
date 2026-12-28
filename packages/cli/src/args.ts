@@ -9,6 +9,7 @@ export const COMMAND_NAMES = [
   "claim",
   "takeover",
   "brief",
+  "init",
 ] as const;
 
 export type CommandName = (typeof COMMAND_NAMES)[number];
@@ -115,6 +116,19 @@ export interface BriefCommand {
   change: ChangeId;
 }
 
+export interface InitCommand {
+  command: "init";
+  json: boolean;
+  dryRun: boolean;
+  force: boolean;
+  skillsDir: string;
+  verifyCmd?: string;
+  cliPkg?: string;
+  noCi: boolean;
+  noSkills: boolean;
+  noAgents: boolean;
+}
+
 export type ParsedCommand =
   | GraphCommand
   | StatusCommand
@@ -123,7 +137,8 @@ export type ParsedCommand =
   | CheckCommand
   | ClaimCommand
   | TakeoverCommand
-  | BriefCommand;
+  | BriefCommand
+  | InitCommand;
 
 export type ParseArgsResult =
   | { kind: "command"; command: ParsedCommand }
@@ -180,7 +195,55 @@ const COMMAND_FLAGS: Readonly<Record<CommandName, Record<string, FlagSpec>>> = {
   brief: {
     ...COMMON_READ_FLAGS,
   },
+  init: {
+    "--json": { kind: "boolean", prop: "json" },
+    "--dry-run": { kind: "boolean", prop: "dryRun" },
+    "--force": { kind: "boolean", prop: "force" },
+    "--skills-dir": { kind: "string", prop: "skillsDir" },
+    "--verify-cmd": { kind: "string", prop: "verifyCmd" },
+    "--cli-pkg": { kind: "string", prop: "cliPkg" },
+    "--no-ci": { kind: "boolean", prop: "noCi" },
+    "--no-skills": { kind: "boolean", prop: "noSkills" },
+    "--no-agents": { kind: "boolean", prop: "noAgents" },
+  },
 };
+
+const CLI_PKG_SPECIFIER_REGEX =
+  /^(?:@[a-zA-Z0-9][a-zA-Z0-9._-]*\/)?[a-zA-Z0-9][a-zA-Z0-9._-]*(?:@[a-zA-Z0-9._+-]+)?$/;
+
+export function normalizeSkillsDir(raw: string): string | null {
+  if (raw.trim().length === 0 || /[\0\r\n]/.test(raw)) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("\\") ||
+    /^[a-zA-Z]:/.test(trimmed)
+  ) {
+    return null;
+  }
+  const slashNormalized = trimmed.replace(/\\/g, "/");
+  const rawSegments = slashNormalized.split("/");
+  const segments: string[] = [];
+  for (const segment of rawSegments) {
+    if (segment === "" || segment === ".") {
+      continue;
+    }
+    if (segment === "..") {
+      return null;
+    }
+    segments.push(segment);
+  }
+  if (segments.length === 0) {
+    return null;
+  }
+  return segments.join("/");
+}
+
+export function isValidCliPkgSpecifier(value: string): boolean {
+  return CLI_PKG_SPECIFIER_REGEX.test(value);
+}
 
 export function isCommandName(value: string): value is CommandName {
   return (COMMAND_NAMES as readonly string[]).includes(value);
@@ -506,6 +569,59 @@ export function parseArgs(argv: readonly string[]): ParseArgsResult {
         },
       };
     }
+    case "init": {
+      const positionalCheck = expectNoPositionals(command, positionals);
+      if (!positionalCheck.ok) {
+        return error(positionalCheck.message);
+      }
+      let skillsDir = "skills";
+      const rawSkillsDir = values["skillsDir"];
+      if (typeof rawSkillsDir === "string") {
+        const normalized = normalizeSkillsDir(rawSkillsDir);
+        if (normalized === null) {
+          return error(
+            `Invalid --skills-dir '${rawSkillsDir}' (must be a relative path within the repository without '..' segments)`,
+          );
+        }
+        skillsDir = normalized;
+      }
+      let verifyCmd: string | undefined;
+      const rawVerifyCmd = values["verifyCmd"];
+      if (typeof rawVerifyCmd === "string") {
+        const trimmed = rawVerifyCmd.trim();
+        if (trimmed.length === 0 || /[\0\r\n]/.test(trimmed)) {
+          return error(
+            "Invalid --verify-cmd (must be a non-empty single-line command)",
+          );
+        }
+        verifyCmd = trimmed;
+      }
+      let cliPkg: string | undefined;
+      const rawCliPkg = values["cliPkg"];
+      if (typeof rawCliPkg === "string") {
+        if (!isValidCliPkgSpecifier(rawCliPkg)) {
+          return error(
+            `Invalid --cli-pkg '${rawCliPkg}' (must be a valid npm package specifier without whitespace or shell metacharacters)`,
+          );
+        }
+        cliPkg = rawCliPkg;
+      }
+      return {
+        kind: "command",
+        command: {
+          command: "init",
+          json,
+          dryRun: values["dryRun"] === true,
+          force: values["force"] === true,
+          skillsDir,
+          ...(verifyCmd !== undefined ? { verifyCmd } : {}),
+          ...(cliPkg !== undefined ? { cliPkg } : {}),
+          noCi: values["noCi"] === true,
+          noSkills: values["noSkills"] === true,
+          noAgents: values["noAgents"] === true,
+        },
+      };
+    }
   }
 }
 
@@ -523,6 +639,7 @@ Commands:
   claim      Atomically acquire a change lease and open a Draft PR
   takeover   Reclaim a stale or orphaned change lease via CAS handoff (resume|reset)
   brief      Print a deterministic, harness-agnostic handoff brief for a change
+  init       Non-destructively bootstrap SDO schema, config, skills, CI, and AGENTS.md
 
 Options:
   --help, -h  Show this help message
@@ -574,6 +691,12 @@ Refuses active leases unless --force is explicitly passed.
 
 Print a deterministic handoff brief with goal, artifact paths, upstream Interface Contracts,
 shared surfaces, active warnings, and the repository verify command.
+`,
+  init: `Usage: sdo init [--skills-dir <dir>] [--verify-cmd <cmd>] [--cli-pkg <pkg>] [--no-ci] [--no-skills] [--no-agents] [--force] [--dry-run] [--json]
+
+Non-destructively bootstrap an existing Git repository with the SDO OpenSpec schema,
+openspec/config.yaml, SDO agent skills, .github/workflows/sdo-check.yml, and AGENTS.md.
+Exits 1 if the target directory is not inside a Git repository.
 `,
 };
 

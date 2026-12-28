@@ -222,6 +222,57 @@ describe("parseArgs valid invocations", () => {
     });
   });
 
+  it("parses init with defaults and flags", () => {
+    expect(expectCommand(["init"])).toEqual({
+      command: "init",
+      json: false,
+      dryRun: false,
+      force: false,
+      skillsDir: "skills",
+      noCi: false,
+      noSkills: false,
+      noAgents: false,
+    });
+    expect(
+      expectCommand([
+        "init",
+        "--skills-dir",
+        ".agents/skills/",
+        "--verify-cmd",
+        "npm test",
+        "--cli-pkg",
+        "@acme/sdo-cli@1.2.3",
+        "--no-ci",
+        "--no-skills",
+        "--no-agents",
+        "--force",
+        "--dry-run",
+        "--json",
+      ]),
+    ).toEqual({
+      command: "init",
+      json: true,
+      dryRun: true,
+      force: true,
+      skillsDir: ".agents/skills",
+      verifyCmd: "npm test",
+      cliPkg: "@acme/sdo-cli@1.2.3",
+      noCi: true,
+      noSkills: true,
+      noAgents: true,
+    });
+    expect(expectCommand(["init", "--skills-dir=./custom/skills"])).toEqual({
+      command: "init",
+      json: false,
+      dryRun: false,
+      force: false,
+      skillsDir: "custom/skills",
+      noCi: false,
+      noSkills: false,
+      noAgents: false,
+    });
+  });
+
   it("parses help requests", () => {
     expect(parseArgs(["--help"])).toEqual({ kind: "help" });
     expect(parseArgs(["-h"])).toEqual({ kind: "help" });
@@ -231,7 +282,9 @@ describe("parseArgs valid invocations", () => {
     expect(parseArgs(["status", "-h"])).toEqual({ kind: "help", command: "status" });
     expect(getHelpText()).toContain("Usage:");
     expect(getHelpText()).toContain("graph");
+    expect(getHelpText()).toContain("init");
     expect(getHelpText("graph")).toContain("Usage: sdo graph");
+    expect(getHelpText("init")).toContain("Usage: sdo init");
   });
 });
 
@@ -278,6 +331,20 @@ describe("parseArgs usage errors", () => {
 
   it("rejects combining --mermaid and --json", () => {
     expect(expectError(["graph", "--mermaid", "--json"])).toMatch(/cannot be combined/);
+  });
+
+  it("rejects invalid init arguments, path traversal, and unsafe cli-pkg", () => {
+    expect(expectError(["init", "extra-arg"])).toMatch(/Unexpected argument 'extra-arg'/);
+    expect(expectError(["init", "--skills-dir", "../outside"])).toMatch(/Invalid --skills-dir/);
+    expect(expectError(["init", "--skills-dir", "a/../../outside"])).toMatch(/Invalid --skills-dir/);
+    expect(expectError(["init", "--skills-dir", "/abs/path"])).toMatch(/Invalid --skills-dir/);
+    expect(expectError(["init", "--skills-dir", "."])).toMatch(/Invalid --skills-dir/);
+    expect(expectError(["init", "--skills-dir", "   "])).toMatch(/Invalid --skills-dir/);
+    expect(expectError(["init", "--cli-pkg", "@sdo/cli; rm -rf /"])).toMatch(/Invalid --cli-pkg/);
+    expect(expectError(["init", "--cli-pkg", "$(whoami)"])).toMatch(/Invalid --cli-pkg/);
+    expect(expectError(["init", "--verify-cmd", "echo ok\nrm -rf /"])).toMatch(/Invalid --verify-cmd/);
+    expect(expectError(["init", "--verify-cmd", "   "])).toMatch(/Invalid --verify-cmd/);
+    expect(expectError(["init", "--offline"])).toMatch(/Unknown flag '--offline'/);
   });
 
   it("runCli exits 2 on usage errors, 0 on help", async () => {

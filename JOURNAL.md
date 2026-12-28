@@ -1,5 +1,16 @@
 # JOURNAL.md
 
+## 2026-12-27 — Repository Bootstrap: `sdo-init-command` (PR #27)
+
+- **Delivered:**
+  - **Bundled `@sdo/cli` template assets (`packages/cli/`):** Added `packages/cli/scripts/sync-assets.mjs` mirroring canonical `openspec/schemas/sdo/` (`schema.yaml` + 5 templates) and all 4 canonical SDO skills (`skills/sdo-{plan-portfolio,dispatch,execute,reconcile}/SKILL.md`) into `packages/cli/assets/`, ignored in `.gitignore` and published via `"files": ["dist", "assets"]` in `packages/cli/package.json`. Added `packages/cli/src/assets.test.ts` verifying byte-for-byte parity and zero extra/missing files on every test run.
+  - **Non-destructive `sdo init` CLI subcommand (`packages/cli/`):** Added `sdo init [--skills-dir <dir>] [--verify-cmd <cmd>] [--cli-pkg <pkg>] [--no-ci] [--no-skills] [--no-agents] [--force] [--dry-run] [--json]` (`packages/cli/src/commands/init.ts`, `args.ts`, `index.ts`) with Git repo-root validation (`git rev-parse --show-toplevel`), path-traversal validation on `--skills-dir`, npm package specifier validation on `--cli-pkg`, runtime default `--cli-pkg` resolved from `@sdo/cli`'s own `package.json`, deterministic `--verify-cmd` auto-detection (`verify` → `test` across `pnpm`/`yarn`/`npm`/`bun`, fallback `"pnpm verify"` with warning), surgical `openspec/config.yaml` updates preserving comments/`context:`/`rules:`, marker-managed `AGENTS.md` (`<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->`) with malformed-marker safety, generated `.github/workflows/sdo-check.yml` (`ready_for_review`, change-scoped online `npx --yes <cli-pkg> check <change> --ci`, `--ci --offline` fallback), `--force`/`--dry-run`/`--json` (`InitPayload`), and 12 integration tests (`packages/cli/src/init.test.ts`).
+  - **Safe-by-default `sdo_init` MCP tool (`packages/mcp/`):** Added `sdo_init` as the 9th tool in `SDO_MCP_TOOLS` (`packages/mcp/src/tools.ts`) with `dryRun: true` default, updated `tools.test.ts` and `protocol.test.ts` for 9-tool discovery and `sdo_init` coverage.
+  - Added `"init"` to `VALID_SUBCOMMANDS` in `packages/cli/src/skills.test.ts`; updated `README.md`, `STATE.md`, and `JOURNAL.md`; archived `sdo-init-command`.
+- **Lessons:**
+  - Running `sync-assets.mjs` in `@sdo/cli`'s `test` and `build` scripts (and in `@sdo/mcp`'s `test` script via `pnpm --filter @sdo/cli sync-assets`) guarantees clean checkouts and `rm -rf packages/*/dist && pnpm verify` always have fresh bundled assets without tracking duplicated files in Git.
+  - Resolving `packages/cli/assets/` and `packages/cli/package.json` via `new URL("../../...", import.meta.url)` works identically across Vitest TypeScript sources, compiled `dist/`, and packed npm tarballs.
+
 ## 2026-12-27 — Concurrency Hardening: `sdo-takeover-and-ci-hardening` (PR #25)
 
 - **Delivered:**

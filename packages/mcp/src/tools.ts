@@ -9,7 +9,8 @@ export type SdoMcpToolName =
   | "sdo_check"
   | "sdo_brief"
   | "sdo_claim"
-  | "sdo_takeover";
+  | "sdo_takeover"
+  | "sdo_init";
 
 export interface McpToolDefinition {
   name: SdoMcpToolName;
@@ -109,6 +110,20 @@ const takeoverArgsSchema = z
     harness: z.string().min(1).optional(),
     agent: z.string().min(1).optional(),
     reason: z.string().min(1).optional(),
+    dryRun: z.boolean().default(true),
+  })
+  .strict();
+
+const initArgsSchema = z
+  .object({
+    cwd: cwdSchema,
+    skillsDir: z.string().min(1).optional(),
+    verifyCmd: z.string().min(1).optional(),
+    cliPkg: z.string().min(1).optional(),
+    noCi: z.boolean().optional(),
+    noSkills: z.boolean().optional(),
+    noAgents: z.boolean().optional(),
+    force: z.boolean().optional(),
     dryRun: z.boolean().default(true),
   })
   .strict();
@@ -335,6 +350,59 @@ export const SDO_MCP_TOOLS: readonly McpToolDefinition[] = [
       },
     },
   },
+  {
+    name: "sdo_init",
+    description:
+      "Non-destructively preview or bootstrap an existing Git repository with SDO schema, openspec/config.yaml, SDO agent skills, .github/workflows/sdo-check.yml, and AGENTS.md. SAFE BY DEFAULT: dryRun defaults to true so zero filesystem mutations occur unless dryRun: false is passed explicitly. Mirrors `sdo init --json`.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        cwd: CWD_SCHEMA,
+        skillsDir: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Relative path within the repository root for installing SDO skills (default: 'skills').",
+        },
+        verifyCmd: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Repository verification command written to CI and AGENTS.md. Auto-detected from package.json if omitted.",
+        },
+        cliPkg: {
+          type: "string",
+          minLength: 1,
+          description:
+            "npm package specifier used for `npx --yes <cliPkg>` in generated CI workflows. Defaults at runtime to @sdo/cli's package.json name.",
+        },
+        noCi: {
+          type: "boolean",
+          description: "Skip generating .github/workflows/sdo-check.yml.",
+        },
+        noSkills: {
+          type: "boolean",
+          description: "Skip copying SDO agent skills.",
+        },
+        noAgents: {
+          type: "boolean",
+          description: "Skip creating or updating AGENTS.md.",
+        },
+        force: {
+          type: "boolean",
+          description:
+            "Overwrite differing pre-existing unmanaged files instead of skipping them.",
+        },
+        dryRun: {
+          type: "boolean",
+          default: true,
+          description:
+            "Defaults to true (preview only, zero filesystem writes). Set to false explicitly to write scaffolded files.",
+        },
+      },
+    },
+  },
 ];
 
 function validationErrorResult(
@@ -557,6 +625,37 @@ export async function executeSdoMcpTool(
         argv.push("--reason", args.reason);
       }
       if (args.dryRun) argv.push("--dry-run");
+      return runToolCli(argv, args.cwd, options);
+    }
+    case "sdo_init": {
+      const validated = validateArgs(name, initArgsSchema, rawArgs);
+      if (!validated.ok) return validated.result;
+      const args = validated.data;
+      const argv = ["init", "--json"];
+      if (args.skillsDir !== undefined) {
+        argv.push("--skills-dir", args.skillsDir);
+      }
+      if (args.verifyCmd !== undefined) {
+        argv.push("--verify-cmd", args.verifyCmd);
+      }
+      if (args.cliPkg !== undefined) {
+        argv.push("--cli-pkg", args.cliPkg);
+      }
+      if (args.noCi === true) {
+        argv.push("--no-ci");
+      }
+      if (args.noSkills === true) {
+        argv.push("--no-skills");
+      }
+      if (args.noAgents === true) {
+        argv.push("--no-agents");
+      }
+      if (args.force === true) {
+        argv.push("--force");
+      }
+      if (args.dryRun) {
+        argv.push("--dry-run");
+      }
       return runToolCli(argv, args.cwd, options);
     }
   }
