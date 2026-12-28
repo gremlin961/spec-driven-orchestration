@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChangeProvenance, ContractFileEntry, ContractHash, SdoPrMeta } from "@sdo/core";
+import type { ChangeProvenance, ContractFileEntry, ContractHash, SdoPrMeta } from "@gremlin961/sdo-core";
 import { detectPortfolioConflicts, type OpenImplContractState } from "./detector.js";
 import { buildPortfolioSnapshot, type RawChangeSnapshotInput } from "./snapshot.js";
 

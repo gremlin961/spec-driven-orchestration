@@ -3,8 +3,8 @@ import {
   type ChangeId,
   type ContractHash,
   type SdoPrMeta,
-} from "@sdo/core";
-import { parseSdoPrTrailer, upsertSdoPrTrailer } from "@sdo/forge";
+} from "@gremlin961/sdo-core";
+import { parseSdoPrTrailer, upsertSdoPrTrailer } from "@gremlin961/sdo-forge";
 import type { TakeoverCommand, TakeoverMode } from "../args.js";
 import type { CommandContext } from "../context.js";
 import type { PreviousLeaseSummary, TakeoverPayload } from "../index.js";

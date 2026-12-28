@@ -12,7 +12,7 @@ import {
   type ContractFileEntry,
   type ContractHash,
   type SdoPrMeta,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import {
   GitOnlyAdapter,
   GitHubForgeAdapter,
@@ -24,7 +24,7 @@ import {
   type ForgeAdapter,
   type PullRequestSummary,
   type RemoteBranchRef,
-} from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
 import {
   buildPortfolioSnapshot,
   detectPortfolioConflicts,
@@ -32,7 +32,7 @@ import {
   type PortfolioSnapshot,
   type RawChangeSnapshotInput,
   type RawImplAmendmentInput,
-} from "@sdo/conflicts";
+} from "@gremlin961/sdo-conflicts";
 import type { LoadedRepoPortfolio, LoadRepoPortfolioOptions } from "./index.js";
 import type { ResolvedForgeAdapter } from "./context.js";
 

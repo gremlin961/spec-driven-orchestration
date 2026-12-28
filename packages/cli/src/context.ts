@@ -1,4 +1,4 @@
-import type { CommandRunner, ForgeAdapter } from "@sdo/forge";
+import type { CommandRunner, ForgeAdapter } from "@gremlin961/sdo-forge";
 
 export interface ResolvedForgeAdapter {
   adapter: ForgeAdapter;

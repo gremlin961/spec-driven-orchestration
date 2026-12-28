@@ -1,8 +1,31 @@
 {
-  "name": "@sdo/cli",
-  "version": "0.0.1",
+  "name": "@gremlin961/sdo-cli",
+  "version": "0.1.0",
   "description": "Stateless sdo CLI: 3-source portfolio loader and graph/status/ready/conflicts/check/claim/takeover/brief/init commands",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gremlin961/spec-driven-orchestration.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/gremlin961/spec-driven-orchestration#readme",
+  "bugs": {
+    "url": "https://github.com/gremlin961/spec-driven-orchestration/issues"
+  },
+  "keywords": [
+    "openspec",
+    "sdo",
+    "spec-driven-orchestration",
+    "cli",
+    "ai-agents"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -14,16 +37,16 @@
   "bin": {
     "sdo": "./dist/bin.js"
   },
-  "files": ["dist", "assets"],
+  "files": ["dist", "assets", "LICENSE"],
   "scripts": {
     "sync-assets": "node scripts/sync-assets.mjs",
-    "build": "pnpm --filter @sdo/core build && pnpm --filter @sdo/conflicts build && pnpm --filter @sdo/forge build && node scripts/sync-assets.mjs && tsc -p tsconfig.build.json",
+    "build": "pnpm --filter @gremlin961/sdo-core build && pnpm --filter @gremlin961/sdo-conflicts build && pnpm --filter @gremlin961/sdo-forge build && node scripts/sync-assets.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node scripts/sync-assets.mjs && vitest run"
   },
   "dependencies": {
-    "@sdo/conflicts": "workspace:*",
-    "@sdo/core": "workspace:*",
-    "@sdo/forge": "workspace:*"
+    "@gremlin961/sdo-conflicts": "workspace:*",
+    "@gremlin961/sdo-core": "workspace:*",
+    "@gremlin961/sdo-forge": "workspace:*"
   }
 }

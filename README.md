@@ -9,12 +9,12 @@
   - [`skills/sdo-dispatch/SKILL.md`](skills/sdo-dispatch/SKILL.md) — portfolio control loop: `status`/`ready`/`conflicts` triage, `brief` handoff packets, stale/orphan/blocked surfacing.
   - [`skills/sdo-execute/SKILL.md`](skills/sdo-execute/SKILL.md) — Phase 2 worker loop: atomic lease → implement → reconcile → archive → ready-for-review.
   - [`skills/sdo-reconcile/SKILL.md`](skills/sdo-reconcile/SKILL.md) — drift/conflict resolution: merge-not-rebase sync, stub replacement, contract trailer SHA refresh, re-verification.
-- **Stateless TypeScript/Node CLI (`sdo`) & workspace packages:** Zero-daemon, zero-DB tooling:
-  - `@sdo/core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher.
-  - `@sdo/conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
-  - `@sdo/forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
-  - `@sdo/cli` (`packages/cli/`) — the `sdo` binary (including bundled SDO schema/skill assets and `sdo init`) and programmatic `loadRepoPortfolio` / `runCli` exports.
-  - `@sdo/mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all nine SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
+- **Stateless TypeScript/Node CLI (`sdo`) & published npm packages (`@gremlin961/sdo-*`, MIT):** Zero-daemon, zero-DB tooling:
+  - `@gremlin961/sdo-core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher.
+  - `@gremlin961/sdo-conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
+  - `@gremlin961/sdo-forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
+  - `@gremlin961/sdo-cli` (`packages/cli/`) — the `sdo` binary (including bundled SDO schema/skill assets and `sdo init`) and programmatic `loadRepoPortfolio` / `runCli` exports.
+  - `@gremlin961/sdo-mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all nine SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
 - **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and change-scoped online `pnpm sdo check <change> --ci` on SDO pull requests (including `ready_for_review` transitions, failing closed if forge access is unavailable) plus `--ci --offline` on `push` to `main`. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` to prevent post-green-check TOCTOU merges.
 
 ## CLI Quickstart
@@ -46,18 +46,21 @@ Exit codes: `0` success / gates passed; `1` domain failure (invalid DAG, OpenSpe
 
 ### Adopting SDO in an Existing Repository
 
-From inside any existing Git repository (with `@sdo/cli` installed or via `npx`):
+From inside any existing Git repository, install `@gremlin961/sdo-cli` globally or invoke via `npx`:
 
 ```bash
+# Install globally (optional)
+npm install -g @gremlin961/sdo-cli @fission-ai/openspec
+
 # Preview every file that will be created or updated without writing to disk
-sdo init --dry-run
+npx @gremlin961/sdo-cli init --dry-run
 
 # Bootstrap openspec/schemas/sdo/, openspec/config.yaml, skills/, .github/workflows/sdo-check.yml, and AGENTS.md
-sdo init
+npx @gremlin961/sdo-cli init
 ```
 
 - **Non-destructive & idempotent:** Existing `openspec/config.yaml` files keep their comments, `context:`, and `rules:` verbatim while switching `schema: sdo`; `AGENTS.md` is updated strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers; differing pre-existing unmanaged files are skipped unless `--force` is passed.
-- **Smart defaults:** `--skills-dir` defaults to `skills`, `--verify-cmd` auto-detects `scripts.verify` → `scripts.test` from `package.json` (respecting `pnpm`/`yarn`/`npm`/`bun`, falling back to `pnpm verify` with a warning), and `--cli-pkg` defaults dynamically to `@sdo/cli`'s own `package.json` `name`.
+- **Smart defaults:** `--skills-dir` defaults to `skills`, `--verify-cmd` auto-detects `scripts.verify` → `scripts.test` from `package.json` (respecting `pnpm`/`yarn`/`npm`/`bun`, falling back to `pnpm verify` with a warning), and `--cli-pkg` defaults dynamically to `@gremlin961/sdo-cli` (read from `packages/cli/package.json` `name`).
 - **Opt-outs:** Pass `--no-ci`, `--no-skills`, or `--no-agents` to omit optional artifacts. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` after committing `.github/workflows/sdo-check.yml`.
 
 ### Phase 2 Workstream Loop
@@ -72,9 +75,9 @@ sdo init
 
 Agent instructions live under `skills/`: plan with [sdo-plan-portfolio](skills/sdo-plan-portfolio/SKILL.md), dispatch with [sdo-dispatch](skills/sdo-dispatch/SKILL.md), implement with [sdo-execute](skills/sdo-execute/SKILL.md), and resolve drift with [sdo-reconcile](skills/sdo-reconcile/SKILL.md).
 
-## MCP Server Quickstart (`@sdo/mcp`)
+## MCP Server Quickstart (`@gremlin961/sdo-mcp`)
 
-`@sdo/mcp` is a thin, stateless, newline-delimited JSON-RPC 2.0 MCP stdio server over the same `@sdo/cli` `runCli` pipeline (no external MCP SDK dependency). Build it with `pnpm verify` (or `pnpm --filter @sdo/mcp build`) and smoke-test locally:
+`@gremlin961/sdo-mcp` is a thin, stateless, newline-delimited JSON-RPC 2.0 MCP stdio server over the same `@gremlin961/sdo-cli` `runCli` pipeline (no external MCP SDK dependency). Run it directly via `npx` or from a local build (`pnpm verify` / `pnpm --filter @gremlin961/sdo-mcp build`):
 
 ```bash
 printf '%s\n%s\n' \
@@ -84,14 +87,14 @@ printf '%s\n%s\n' \
 
 Supported MCP protocol versions: `2025-03-26` (default) and `2024-11-05`. `stdout` carries strictly newline-delimited JSON-RPC 2.0 messages; diagnostics go to `stderr`.
 
-MCP client configuration (for example in an MCP-capable IDE or agent harness):
+MCP client configuration (using published npm package or local checkout):
 
 ```json
 {
   "mcpServers": {
     "sdo": {
-      "command": "node",
-      "args": ["/absolute/path/to/spec-driven-orchestration/packages/mcp/dist/bin.js"]
+      "command": "npx",
+      "args": ["-y", "@gremlin961/sdo-mcp"]
     }
   }
 }
@@ -111,7 +114,16 @@ Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
 | `sdo_takeover` | `{ cwd?, change, mode?, staleAfter?, force?, harness?, agent?, reason?, dryRun? }` | `sdo takeover <change> [--mode resume|reset] [--stale-after <duration>] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]` |
 | `sdo_init` | `{ cwd?, skillsDir?, verifyCmd?, cliPkg?, noCi?, noSkills?, noAgents?, force?, dryRun? }` | `sdo init [--skills-dir <dir>] [--verify-cmd <cmd>] [--cli-pkg <pkg>] [--no-ci] [--no-skills] [--no-agents] [--force] [--dry-run] [--json]` |
 
-Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim`, `sdo_takeover`, and `sdo_init` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, open a Draft PR, or write scaffolded repository files. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@sdo/mcp`.
+Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim`, `sdo_takeover`, and `sdo_init` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, open a Draft PR, or write scaffolded repository files. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@gremlin961/sdo-mcp`.
+
+## Manual npm Release
+
+Merging to `main` never auto-publishes packages. To cut a manual release after bumping versions on `main`:
+
+```bash
+pnpm release:pack-check   # runs pnpm verify + npm pack --dry-run across all 5 packages
+pnpm release:publish      # runs pnpm verify + pnpm -r publish --access public --no-git-checks
+```
 
 ## Key Documentation
 - [AGENTS.md](AGENTS.md) — Agent workflow rules and product invariants

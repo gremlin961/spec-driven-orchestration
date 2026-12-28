@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseSdoPrTrailer } from "@sdo/forge";
+import { parseSdoPrTrailer } from "@gremlin961/sdo-forge";
 import {
   FIXED_NOW,
   MockForgeAdapter,

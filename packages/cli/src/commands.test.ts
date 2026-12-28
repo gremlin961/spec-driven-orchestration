@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { GitOnlyAdapter, upsertSdoPrTrailer } from "@sdo/forge";
+import { GitOnlyAdapter, upsertSdoPrTrailer } from "@gremlin961/sdo-forge";
 import {
   FIXED_NOW,
   MockForgeAdapter,

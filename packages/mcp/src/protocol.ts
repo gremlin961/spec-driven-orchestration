@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "node:stream";
-import type { CliDependencies } from "@sdo/cli";
+import type { CliDependencies } from "@gremlin961/sdo-cli";
 import {
   SDO_MCP_TOOLS,
   executeSdoMcpTool,

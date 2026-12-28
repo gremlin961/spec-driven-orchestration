@@ -1,4 +1,4 @@
-import { renderGraphMermaid, type DependencyGraphResult } from "@sdo/core";
+import { renderGraphMermaid, type DependencyGraphResult } from "@gremlin961/sdo-core";
 import type { GraphCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import { emitOfflineNotice, loadForRead, writeJson } from "./shared.js";

@@ -1,5 +1,5 @@
-import type { ChangeId } from "@sdo/core";
-import type { DerivedPortfolioState } from "@sdo/forge";
+import type { ChangeId } from "@gremlin961/sdo-core";
+import type { DerivedPortfolioState } from "@gremlin961/sdo-forge";
 import type { StatusCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import {

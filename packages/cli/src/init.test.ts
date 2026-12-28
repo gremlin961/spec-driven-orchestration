@@ -526,7 +526,7 @@ rules:
       "utf8",
     );
     expect(resolveDefaultCliPkg(customPkgPath)).toBe("@custom-scope/sdo-cli");
-    expect(resolveDefaultCliPkg(join(tmp, "missing.json"))).toBe("@sdo/cli");
+    expect(resolveDefaultCliPkg(join(tmp, "missing.json"))).toBe("@gremlin961/sdo-cli");
 
     // Integration-check explicit --cli-pkg override in generated workflow.
     const repo = freshRepo();

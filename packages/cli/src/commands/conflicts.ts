@@ -1,5 +1,5 @@
-import type { ChangeId } from "@sdo/core";
-import type { ConflictFinding } from "@sdo/conflicts";
+import type { ChangeId } from "@gremlin961/sdo-core";
+import type { ConflictFinding } from "@gremlin961/sdo-conflicts";
 import type { ConflictsCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import {

@@ -1,4 +1,4 @@
-import { SDO_BRANCH_PREFIXES } from "@sdo/core";
+import { SDO_BRANCH_PREFIXES } from "@gremlin961/sdo-core";
 import type {
   ChangeId,
   ChangeProvenance,
@@ -6,7 +6,7 @@ import type {
   ResolvedEdge,
   ResolvedGraphNode,
   SdoPrMeta,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import type {
   ChecksState,
   PullRequestSummary,

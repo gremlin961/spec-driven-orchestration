@@ -3,17 +3,17 @@ import type {
   ContractHash,
   DependencyGraphResult,
   SdoDiagnostic,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import type {
   CommandRunner,
   DerivedPortfolioState,
   ForgeAdapter,
-} from "@sdo/forge";
-import { execCommandRunner } from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
+import { execCommandRunner } from "@gremlin961/sdo-forge";
 import type {
   ConflictReport,
   PortfolioSnapshot,
-} from "@sdo/conflicts";
+} from "@gremlin961/sdo-conflicts";
 import { getHelpText, parseArgs, type TakeoverMode } from "./args.js";
 import type { CommandContext } from "./context.js";
 import {

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import type { SdoPrMeta } from "@sdo/core";
+import type { SdoPrMeta } from "@gremlin961/sdo-core";
 
 export type ForgeAvailability = "online" | "offline";
 

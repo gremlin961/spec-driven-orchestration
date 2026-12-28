@@ -2,10 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "paths": {
-      "@sdo/cli": ["../cli/src/index.ts"],
-      "@sdo/core": ["../core/src/index.ts"],
-      "@sdo/forge": ["../forge/src/index.ts"],
-      "@sdo/conflicts": ["../conflicts/src/index.ts"]
+      "@gremlin961/sdo-cli": ["../cli/src/index.ts"],
+      "@gremlin961/sdo-core": ["../core/src/index.ts"],
+      "@gremlin961/sdo-forge": ["../forge/src/index.ts"],
+      "@gremlin961/sdo-conflicts": ["../conflicts/src/index.ts"]
     },
     "noEmit": true
   },

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { runCli, type CliDependencies } from "@sdo/cli";
+import { runCli, type CliDependencies } from "@gremlin961/sdo-cli";
 
 export type SdoMcpToolName =
   | "sdo_graph"

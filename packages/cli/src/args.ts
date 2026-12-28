@@ -1,4 +1,4 @@
-import { isValidChangeId, type ChangeId } from "@sdo/core";
+import { isValidChangeId, type ChangeId } from "@gremlin961/sdo-core";
 
 export const COMMAND_NAMES = [
   "graph",

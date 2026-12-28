@@ -1,13 +1,13 @@
-import type { ChangeId } from "@sdo/core";
+import type { ChangeId } from "@gremlin961/sdo-core";
 import type {
   ConflictFinding,
   ConflictReport,
-} from "@sdo/conflicts";
+} from "@gremlin961/sdo-conflicts";
 import type {
   DerivedChangeStatus,
   DerivedLease,
   ForgeAdapter,
-} from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
 import type { CommandContext } from "../context.js";
 import type { LoadedRepoPortfolio } from "../index.js";
 import { loadRepoPortfolioWithAdapter } from "../loader.js";

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { resolveDependencyGraph } from "@sdo/core";
+import { resolveDependencyGraph } from "@gremlin961/sdo-core";
 import type {
   CoordinationManifest,
   DependencyGraphResult,
   GraphInputNode,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import type { PullRequestSummary, RemoteBranchRef } from "./adapter.js";
 import { derivePortfolioState } from "./state-machine.js";
 
