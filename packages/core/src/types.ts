@@ -127,3 +127,95 @@ export interface SdoPrMeta {
   agent_id?: string;
   upstream_contracts?: Record<ChangeId, ContractHash>;
 }
+
+export type TaskId = string; // e.g., "1.1", "1.2a", "2.1"
+
+export interface TaskAnnotation {
+  owns: string[];
+  depends_on: TaskId[];
+  reads: string[];
+}
+
+export interface ParsedTaskItem {
+  id: TaskId | null;
+  index: number; // 0-based order in tasks.md
+  line: number; // 1-based line number in tasks.md
+  completed: boolean;
+  title: string;
+  section?: string;
+  hasMetadata: boolean;
+  owns: string[];
+  dependsOn: TaskId[];
+  reads: string[];
+}
+
+export interface ParseTasksResult {
+  ok: boolean;
+  tasks: ParsedTaskItem[];
+  diagnostics: SdoDiagnostic[];
+}
+
+export type TaskEdgeReason =
+  | "depends_on"
+  | "owns-overlap"
+  | "read-after-write"
+  | "serial-barrier";
+
+export interface ResolvedTaskDependency {
+  from: TaskId;
+  to: TaskId;
+  reason: TaskEdgeReason;
+  detail?: string;
+}
+
+export interface TaskWave {
+  wave: number; // 1-based wave number
+  mode: "parallel" | "serial";
+  barrier: boolean;
+  tasks: Array<{
+    id: TaskId | null;
+    index: number;
+    completed: boolean;
+    title: string;
+    owns: string[];
+    reads: string[];
+    dependsOn: TaskId[];
+    serializedBy: Array<{
+      task: TaskId;
+      reason: TaskEdgeReason;
+      detail?: string;
+    }>;
+  }>;
+}
+
+export interface TaskWavesResult {
+  valid: boolean;
+  tasks: ParsedTaskItem[];
+  waves: TaskWave[];
+  edges: ResolvedTaskDependency[];
+  cycles: TaskId[][];
+  diagnostics: SdoDiagnostic[];
+}
+
+export interface ResolveTaskWavesOptions {
+  changeId?: ChangeId;
+}
+
+export interface TaskScopeViolation {
+  file: string;
+  reason: "out-of-scope" | "manager-exclusive";
+}
+
+export interface TaskScopeResult {
+  ok: boolean;
+  taskId: TaskId;
+  owns: string[];
+  changedFiles: string[];
+  allowedFiles: string[];
+  violations: TaskScopeViolation[];
+  diagnostics: SdoDiagnostic[];
+}
+
+export interface CheckTaskScopeOptions {
+  changeId?: ChangeId;
+}

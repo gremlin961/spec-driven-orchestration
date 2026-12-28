@@ -20,6 +20,7 @@ const VALID_SUBCOMMANDS = new Set([
   "claim",
   "takeover",
   "brief",
+  "tasks",
   "init",
 ]);
 
@@ -104,6 +105,8 @@ const REQUIRED_CONTENT: Record<ExpectedSkill, Array<[string, RegExp]>> = {
     ["openspec-verify-change composition", /openspec-verify-change/],
     ["openspec-archive-change composition", /openspec-archive-change/],
     ["merge-not-rebase sync", /git merge origin\/main/],
+    ["intra-PR task waves", /\bsdo tasks\b/],
+    ["task scope check", /--check-scope/],
   ],
 };
 

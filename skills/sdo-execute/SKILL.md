@@ -52,6 +52,16 @@ Use this skill when a change's Phase 1 Spec PR is merged to `main` and you are r
 2. Keep the change scoped to its declaration; respect declared `shared_surfaces` and avoid touching unrelated packages/files.
 3. If a `contract` dependency's upstream Spec PR is merged, build against its `design.md#interface-contracts`; if upstream code is not implemented yet, use minimal local stubs and plan to replace them during reconciliation.
 4. Check off completed `tasks.md` items (`- [x]`) only after each task's stated verification passes.
+5. **Optional Manager Agent intra-PR task waves** — inspect the scheduler before parallelizing:
+   ```bash
+   sdo tasks <change-id> --json
+   ```
+   At the start of Phase 2 you may optionally refine coarse `tasks.md` `<!-- sdo: ... -->` `owns` globs (after reading the codebase) so annotated tasks form disjoint waves; unannotated tasks remain exclusive serial barriers.
+6. Dispatch parallel subagents **only** on disjoint parallel waves (preferring isolated sub-worktrees when supported), never on overlapping `owns` globs or serial barriers. Verify each subagent's diff stays in scope:
+   ```bash
+   sdo tasks <change-id> --check-scope <task-id> --base <ref> --json
+   ```
+7. Keep `tasks.md` checkbox updates and all branch commits **manager-exclusive**: subagents return diffs/patches, and the manager owns edits to `tasks.md` and commits on `sdo/impl/<change-id>`.
 
 ## Step 4 — Flag mid-flight contract amendments
 

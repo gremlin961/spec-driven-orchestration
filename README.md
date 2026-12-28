@@ -7,14 +7,14 @@
 - **Agent Skills (`skills/*/SKILL.md` — complete 4-skill catalog):** Composable orchestration loops layered on stock `openspec-*` skills, validated by `packages/cli/src/skills.test.ts`:
   - [`skills/sdo-plan-portfolio/SKILL.md`](skills/sdo-plan-portfolio/SKILL.md) — Phase 1 planning: DAG inspection, atomic decomposition (`hard` vs. `contract`), Spec PR creation, human review stop gate.
   - [`skills/sdo-dispatch/SKILL.md`](skills/sdo-dispatch/SKILL.md) — portfolio control loop: `status`/`ready`/`conflicts` triage, `brief` handoff packets, stale/orphan/blocked surfacing.
-  - [`skills/sdo-execute/SKILL.md`](skills/sdo-execute/SKILL.md) — Phase 2 worker loop: atomic lease → implement → reconcile → archive → ready-for-review.
+  - [`skills/sdo-execute/SKILL.md`](skills/sdo-execute/SKILL.md) — Phase 2 worker loop: atomic lease → implement (optional Manager Agent intra-PR task waves) → reconcile → archive → ready-for-review.
   - [`skills/sdo-reconcile/SKILL.md`](skills/sdo-reconcile/SKILL.md) — drift/conflict resolution: merge-not-rebase sync, stub replacement, contract trailer SHA refresh, re-verification.
 - **Stateless TypeScript/Node CLI (`sdo`) & published npm packages (`@gremlin961/sdo-*`, MIT):** Zero-daemon, zero-DB tooling:
-  - `@gremlin961/sdo-core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher.
-  - `@gremlin961/sdo-conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap, contract-drift detection.
+  - `@gremlin961/sdo-core` (`packages/core/`) — `coordination.yaml` schema, DAG resolver, contract hasher, shared glob matcher, and `tasks.md` intra-PR task-wave parser/solver/scope checker.
+  - `@gremlin961/sdo-conflicts` (`packages/conflicts/`) — 3-source portfolio snapshot, delta-spec & surface overlap (re-exporting the shared glob matcher), contract-drift detection.
   - `@gremlin961/sdo-forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
-  - `@gremlin961/sdo-cli` (`packages/cli/`) — the `sdo` binary (including bundled SDO schema/skill assets and `sdo init`) and programmatic `loadRepoPortfolio` / `runCli` exports.
-  - `@gremlin961/sdo-mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all nine SDO operations as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
+  - `@gremlin961/sdo-cli` (`packages/cli/`) — the `sdo` binary with 10 commands including `sdo tasks`, bundled SDO schema/skill assets, and `sdo init`, plus programmatic `loadRepoPortfolio` / `runCli` exports.
+  - `@gremlin961/sdo-mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all ten SDO operations (including read-only `sdo_tasks`) as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
 - **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and change-scoped online `pnpm sdo check <change> --ci` on SDO pull requests (including `ready_for_review` transitions, failing closed if forge access is unavailable) plus `--ci --offline` on `push` to `main`. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` to prevent post-green-check TOCTOU merges.
 
 ## CLI Quickstart
@@ -35,6 +35,7 @@ pnpm sdo status [--portfolio <tag>] [--stale-after 24h] [--json] [--offline]
 pnpm sdo ready [--include-stale] [--json] [--offline]
 pnpm sdo conflicts [change] [--json] [--offline]
 pnpm sdo check [change] [--ci] [--json] [--offline]
+pnpm sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]
 
 # Lease acquisition, operator-gated takeover, and handoff
 pnpm sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]
@@ -68,7 +69,7 @@ npx @gremlin961/sdo-cli init
 1. `sdo ready --json` → pick a `ready_to_claim` change.
 2. `sdo brief <change> --json` → read goal, artifact paths, upstream `## Interface Contracts`, shared surfaces, warnings.
 3. `sdo claim <change> --dry-run --json` → then `sdo claim <change> --harness <name> --agent <id> --json` to acquire `sdo/impl/<change>` atomically and open a Draft PR with the `<!-- sdo:v1 ... -->` trailer.
-4. Follow `openspec-apply-change` / `openspec-verify-change`; flag contract amendments with `sdo conflicts`.
+4. Follow `openspec-apply-change` / `openspec-verify-change`. For larger changes, `tasks.md` may carry inline `<!-- sdo: ... -->` task-wave annotations (`owns`, `depends_on`, `reads`); plan deterministic intra-PR waves with `sdo tasks <change> --json`, let a Manager Agent fan out parallel subagents only across disjoint waves (unannotated tasks are serial barriers; `tasks.md` and branch commits stay manager-exclusive), verify each subagent's diff with `sdo tasks <change> --check-scope <task-id> --base <ref> --json`, and flag contract amendments with `sdo conflicts`.
 5. `git fetch origin && git merge origin/main` (never rebase after pushing).
 6. Satisfy any `contract` reconciliation gate, then `sdo check <change> --json`.
 7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
@@ -110,11 +111,12 @@ Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
 | `sdo_conflicts` | `{ cwd?, change?, offline? }` | `sdo conflicts [change] [--json] [--offline]` |
 | `sdo_check` | `{ cwd?, change?, ci?, offline? }` | `sdo check [change] [--ci] [--json] [--offline]` |
 | `sdo_brief` | `{ cwd?, change, offline? }` | `sdo brief <change> [--json] [--offline]` |
+| `sdo_tasks` | `{ cwd?, change, checkScope?, base?, offline? }` | `sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]` |
 | `sdo_claim` | `{ cwd?, change, harness?, agent?, dryRun? }` | `sdo claim <change> [--harness <name>] [--agent <id>] [--dry-run] [--json]` |
 | `sdo_takeover` | `{ cwd?, change, mode?, staleAfter?, force?, harness?, agent?, reason?, dryRun? }` | `sdo takeover <change> [--mode resume|reset] [--stale-after <duration>] [--force] [--harness <name>] [--agent <id>] [--reason <text>] [--dry-run] [--json]` |
 | `sdo_init` | `{ cwd?, skillsDir?, verifyCmd?, cliPkg?, noCi?, noSkills?, noAgents?, force?, dryRun? }` | `sdo init [--skills-dir <dir>] [--verify-cmd <cmd>] [--cli-pkg <pkg>] [--no-ci] [--no-skills] [--no-agents] [--force] [--dry-run] [--json]` |
 
-Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim`, `sdo_takeover`, and `sdo_init` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, open a Draft PR, or write scaffolded repository files. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@gremlin961/sdo-mcp`.
+Every tool returns serialized JSON in MCP `content` plus matching `structuredContent` (`isError: true` on non-zero CLI gate failures). Read tools with `offline: true` preserve `forgeAvailable: false` and never fabricate `ready_to_claim` status. **`sdo_claim`, `sdo_takeover`, and `sdo_init` default `dryRun` to `true`** — pass `dryRun: false` explicitly to push an atomic `sdo/impl/<change>` lease branch, perform a CAS takeover, open a Draft PR, or write scaffolded repository files. `sdo_tasks` is read-only and takes no `dryRun`. The programmatic surface (`SDO_MCP_TOOLS`, `createSdoMcpServer`, `startStdioServer`, `SUPPORTED_MCP_PROTOCOL_VERSIONS`) is exported from `@gremlin961/sdo-mcp`.
 
 ## npm Release Process (OIDC Trusted Publishing)
 

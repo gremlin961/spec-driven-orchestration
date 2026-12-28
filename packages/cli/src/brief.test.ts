@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeContractHash, extractInterfaceContracts } from "@gremlin961/sdo-core";
 import {
@@ -123,6 +125,7 @@ describe("sdo brief", () => {
         "sharedSurfaces",
         "warnings",
         "verifyCommand",
+        "taskWaves",
       ].sort(),
     );
     expect(payload.change).toBe("beta-consumer");
@@ -187,6 +190,30 @@ describe("sdo brief", () => {
     expect(payload.warnings.length).toBeGreaterThan(0);
     expect(payload.warnings.join("\n")).toContain("beta-consumer");
     expect(payload.warnings.join("\n")).toContain("overlapping shared surfaces");
+    expect(payload.taskWaves).toEqual({
+      valid: true,
+      source: "working-tree",
+      waves: [
+        {
+          wave: 1,
+          mode: "serial",
+          barrier: true,
+          tasks: [
+            {
+              id: "1.1",
+              index: 0,
+              completed: true,
+              title: "Complete beta-consumer",
+              owns: [],
+              reads: [],
+              dependsOn: [],
+              serializedBy: [],
+            },
+          ],
+        },
+      ],
+      diagnostics: [],
+    });
   });
 
   it("renders deterministic Markdown in human mode", async () => {
@@ -223,6 +250,10 @@ describe("sdo brief", () => {
     expect(result.stdout).toContain("- packages/core/src/index.ts");
     expect(result.stdout).toContain("## Warnings");
     expect(result.stdout).toContain("overlapping shared surfaces");
+    expect(result.stdout).toContain("## Task Waves");
+    expect(result.stdout).toContain("- Source: working-tree");
+    expect(result.stdout).toContain("- Valid: yes");
+    expect(result.stdout).toContain("- Wave 1 (serial barrier): 1.1");
   });
 
   it("describes open Spec PR changes with PR provenance and goal from the PR head", async () => {
@@ -248,6 +279,11 @@ describe("sdo brief", () => {
     expect(payload.sharedSurfaces).toEqual(["packages/core/src/index.ts"]);
     expect(payload.warnings.join("\n")).toContain("overlapping shared surfaces");
     expect(payload.verifyCommand).toBe("pnpm verify");
+    expect(payload.taskWaves?.valid).toBe(true);
+    expect(payload.taskWaves?.source).toBe("open-spec-pr#12");
+    expect(payload.taskWaves?.waves).toHaveLength(1);
+    expect(payload.taskWaves?.waves[0]?.barrier).toBe(true);
+    expect(payload.taskWaves?.diagnostics).toEqual([]);
 
     const human = await runCaptured(["brief", "epsilon-spec"], {
       cwd: repo.cwd,
@@ -403,5 +439,130 @@ describe("sdo brief", () => {
     expect(payload.change).toBe("delta-impl");
     expect(payload.source).toBe("main");
     expect(payload.goal).toBe("Delta goal.");
+  });
+
+  it("includes resolved taskWaves in JSON and human output when tasks.md has annotations", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "wave-change",
+      why: "Waves need deterministic scheduling.",
+      tasks: [
+        "## 1. Parallel Work",
+        "",
+        '- [ ] 1.1 Update alpha <!-- sdo: { owns: ["packages/a/**"] } -->',
+        '- [ ] 1.2 Update beta <!-- sdo: { owns: ["packages/b/**"] } -->',
+        "",
+        "## 2. Barrier",
+        "",
+        "- [ ] 2.1 Verify all",
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+
+    const json = await runCaptured(["brief", "wave-change", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      adapterFactory: async () => ({ adapter }),
+    });
+    expect(json.exitCode).toBe(0);
+    const payload = json.json<BriefPayload>();
+    expect(payload.change).toBe("wave-change");
+    expect(payload.goal).toBe("Waves need deterministic scheduling.");
+    expect(payload.verifyCommand).toBe("pnpm verify");
+    expect(payload.taskWaves).toBeDefined();
+    expect(payload.taskWaves?.valid).toBe(true);
+    expect(payload.taskWaves?.source).toBe("working-tree");
+    expect(payload.taskWaves?.diagnostics).toEqual([]);
+    expect(payload.taskWaves?.waves).toHaveLength(2);
+    expect(payload.taskWaves?.waves[0]).toMatchObject({
+      wave: 1,
+      mode: "parallel",
+      barrier: false,
+    });
+    expect(payload.taskWaves?.waves[0]?.tasks.map((task) => task.id)).toEqual([
+      "1.1",
+      "1.2",
+    ]);
+    expect(payload.taskWaves?.waves[1]).toMatchObject({
+      wave: 2,
+      mode: "serial",
+      barrier: true,
+    });
+    expect(payload.taskWaves?.waves[1]?.tasks.map((task) => task.id)).toEqual([
+      "2.1",
+    ]);
+
+    const human = await runCaptured(["brief", "wave-change"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      adapterFactory: async () => ({ adapter }),
+    });
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain("## Task Waves");
+    expect(human.stdout).toContain("- Source: working-tree");
+    expect(human.stdout).toContain("- Valid: yes");
+    expect(human.stdout).toContain("- Wave 1 (parallel): 1.1, 1.2");
+    expect(human.stdout).toContain("- Wave 2 (serial barrier): 2.1");
+  });
+
+  it("reports task-wave diagnostics in brief without failing the command", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "bad-waves",
+      tasks: [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 Broken dep <!-- sdo: { owns: ["packages/a.ts"], depends_on: ["9.9"] } -->',
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+
+    const json = await runCaptured(["brief", "bad-waves", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      adapterFactory: async () => ({ adapter }),
+    });
+    expect(json.exitCode).toBe(0);
+    const payload = json.json<BriefPayload>();
+    expect(payload.taskWaves?.valid).toBe(false);
+    expect(payload.taskWaves?.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "DANGLING_TASK_DEPENDENCY",
+        severity: "error",
+        change: "bad-waves",
+      }),
+    );
+
+    const human = await runCaptured(["brief", "bad-waves"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      adapterFactory: async () => ({ adapter }),
+    });
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain("## Task Waves");
+    expect(human.stdout).toContain("- Valid: no");
+    expect(human.stdout).toContain("DANGLING_TASK_DEPENDENCY");
+  });
+
+  it("omits taskWaves when tasks.md is absent", async () => {
+    const repo = committedRepo();
+    writeChange(repo.cwd, {
+      change: "no-tasks",
+      why: "No tasks yet.",
+    });
+    rmSync(join(repo.cwd, "openspec/changes/no-tasks/tasks.md"));
+    const adapter = new MockForgeAdapter();
+
+    const result = await runCaptured(["brief", "no-tasks", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      adapterFactory: async () => ({ adapter }),
+    });
+    expect(result.exitCode).toBe(0);
+    const payload = result.json<BriefPayload>();
+    expect(payload.taskWaves).toBeUndefined();
+    expect(Object.keys(payload)).not.toContain("taskWaves");
   });
 });

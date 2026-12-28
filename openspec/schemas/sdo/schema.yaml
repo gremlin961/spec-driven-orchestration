@@ -89,6 +89,15 @@ artifacts:
       **IMPORTANT:** Follow the checkbox format `- [ ] X.Y Task description` under `## N. Group` headings.
       Every task MUST state how to verify completion (test, command, or observable output).
 
+      **Optional task-wave annotations:** Any numbered task may carry an optional YAML-in-HTML-comment
+      metadata block, either inline (`<!-- sdo: { owns: ["packages/cli/**"], depends_on: ["1.1"], reads: ["docs/**"] } -->`)
+      or as an indented multi-line `<!-- sdo: ... -->` comment. Supported keys are `owns` (file/glob paths the task
+      may modify), `depends_on` (task IDs that must complete first), and `reads` (context paths). Tasks without an
+      annotation act as **exclusive serial barriers** (no concurrent claims/changes alongside them). This supports a
+      hybrid workflow: Phase 1 may declare optional coarse `owns` globs, and the Manager Agent may refine `owns`
+      globs in `tasks.md` at the start of Phase 2 after reading the codebase before fanning out subagents via
+      `sdo tasks`. `tasks.md` updates stay **manager-exclusive** (a single manager owns checkboxes and annotations).
+
       If `coordination.yaml` declares ANY `depends_on` edge with `mode: contract`, include a
       final `## Reconciliation & Archive` section verifying that:
       - Upstream `contract` dependencies are archived on `main`.
@@ -107,7 +116,7 @@ apply:
   instruction: |
     Execute Phase 2 implementation under the SDO protocol:
     1. Confirm you are in a fresh worktree off `origin/main` on `sdo/impl/<change>` and that the atomic branch lease and Draft PR (with `<!-- sdo:v1 ... -->` trailer) exist.
-    2. Work through `tasks.md` in order, checking off `- [x]` items as each verification passes.
+    2. Work through `tasks.md` in order, checking off `- [x]` items as each verification passes. A Manager Agent fanning out subagents may refine `tasks.md` `<!-- sdo: ... -->` `owns` globs, schedule disjoint parallel waves via `sdo tasks <change> --json`, and verify each subagent's diff with `sdo tasks <change> --check-scope <task-id>`; keep `tasks.md` updates manager-exclusive.
     3. If implementation uncovers a seam or contract flaw, update `design.md` (`## Interface Contracts`) and/or `specs/` on this branch and flag downstream contract drift.
     4. Sync with `git fetch origin && git merge origin/main` (always `merge`, never `rebase`, after pushing a Draft PR).
     5. If `coordination.yaml` has `contract` dependencies, do not mark ready-for-review until upstream Impl PRs are archived on `main`, merged into this branch, reconciled, and re-verified.

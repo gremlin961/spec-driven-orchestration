@@ -7,6 +7,7 @@ import {
   FIXED_NOW,
   MockForgeAdapter,
   addMainChange,
+  commitAll,
   createTestRunner,
   gitTrim,
   initCommittedRepo,
@@ -104,7 +105,7 @@ const SHARED_SPEC =
   "## ADDED Requirements\n\n### Requirement: Shared behavior\n\nThe system SHALL provide shared behavior.\n\n#### Scenario: Works\n- **WHEN** invoked\n- **THEN** it works\n";
 
 describe("SDO_MCP_TOOLS definitions", () => {
-  it("declares all 9 tools with valid JSON Schema object inputs", () => {
+  it("declares all 10 tools with valid JSON Schema object inputs", () => {
     expect(SDO_MCP_TOOLS.map((tool) => tool.name)).toEqual([
       "sdo_graph",
       "sdo_status",
@@ -112,6 +113,7 @@ describe("SDO_MCP_TOOLS definitions", () => {
       "sdo_conflicts",
       "sdo_check",
       "sdo_brief",
+      "sdo_tasks",
       "sdo_claim",
       "sdo_takeover",
       "sdo_init",
@@ -486,6 +488,200 @@ describe("sdo_brief tool", () => {
     const payload = structured<{ ok: boolean; error: string }>(result);
     expect(payload.ok).toBe(false);
     expect(payload.error).toContain("not found");
+  });
+});
+
+describe("sdo_tasks tool", () => {
+  const TASKS_MD = [
+    "## 1. Work",
+    "",
+    '- [ ] 1.1 Alpha <!-- sdo: { owns: ["src/a.ts"] } -->',
+    '- [ ] 1.2 Beta <!-- sdo: { owns: ["src/b.ts"] } -->',
+    "",
+  ].join("\n");
+
+  function repoWithTasks(): TempRepo {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "alpha-tasks" });
+    writeRepoFiles(repo.cwd, {
+      "openspec/changes/alpha-tasks/tasks.md": TASKS_MD,
+    });
+    commitAll(repo.cwd, "docs: annotate tasks");
+    return repo;
+  }
+
+  it("documents sdo_tasks as read-only with required change and no dryRun field", () => {
+    const tool = SDO_MCP_TOOLS.find((item) => item.name === "sdo_tasks")!;
+    expect(tool.inputSchema["required"]).toEqual(["change"]);
+    const properties = tool.inputSchema["properties"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(properties["dryRun"]).toBeUndefined();
+    expect(properties["checkScope"]?.["type"]).toBe("string");
+    expect(properties["base"]?.["type"]).toBe("string");
+  });
+
+  it("plans deterministic task waves and preserves offline degradation", async () => {
+    const repo = repoWithTasks();
+    const server = createServer({
+      cwd: repo.cwd,
+      adapterFactory: onlineAdapterFactory(new MockForgeAdapter()),
+    });
+
+    const result = await server.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+    });
+    expect(result.isError).toBeUndefined();
+    const payload = structured<{
+      ok: boolean;
+      valid: boolean;
+      change: string;
+      source: string;
+      forgeAvailable: boolean;
+      waves: Array<{
+        mode: string;
+        tasks: Array<{ id: string | null }>;
+      }>;
+    }>(result);
+    expect(payload.ok).toBe(true);
+    expect(payload.valid).toBe(true);
+    expect(payload.change).toBe("alpha-tasks");
+    expect(payload.source).toBe("working-tree");
+    expect(payload.forgeAvailable).toBe(true);
+    expect(payload.waves).toHaveLength(1);
+    expect(payload.waves[0]!.mode).toBe("parallel");
+    expect(payload.waves[0]!.tasks.map((task) => task.id)).toEqual([
+      "1.1",
+      "1.2",
+    ]);
+
+    const offlineServer = createServer({
+      cwd: repo.cwd,
+      adapterFactory: offlineAdapterFactory(
+        new MockForgeAdapter({ availability: "offline" }),
+      ),
+    });
+    const offlineResult = await offlineServer.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+      offline: true,
+    });
+    expect(offlineResult.isError).toBeUndefined();
+    const offlinePayload = structured<{
+      valid: boolean;
+      forgeAvailable: boolean;
+      offlineReason?: string;
+    }>(offlineResult);
+    expect(offlinePayload.valid).toBe(true);
+    expect(offlinePayload.forgeAvailable).toBe(false);
+    expect(offlinePayload.offlineReason).toBeDefined();
+  });
+
+  it("verifies checkScope with and without an explicit base and passes clean diffs", async () => {
+    const repo = repoWithTasks();
+    writeRepoFiles(repo.cwd, { "src/a.ts": "export const a = 1;\n" });
+    const server = createServer({ cwd: repo.cwd });
+
+    const defaultBase = await server.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+      checkScope: "1.1",
+    });
+    expect(defaultBase.isError).toBeUndefined();
+    const defaultPayload = structured<{
+      ok: boolean;
+      change: string;
+      taskId: string;
+      baseRef: string;
+      owns: string[];
+      changedFiles: string[];
+      violations: unknown[];
+    }>(defaultBase);
+    expect(defaultPayload.ok).toBe(true);
+    expect(defaultPayload.change).toBe("alpha-tasks");
+    expect(defaultPayload.taskId).toBe("1.1");
+    expect(defaultPayload.baseRef).toBe("HEAD");
+    expect(defaultPayload.owns).toEqual(["src/a.ts"]);
+    expect(defaultPayload.changedFiles).toEqual(["src/a.ts"]);
+    expect(defaultPayload.violations).toEqual([]);
+
+    const explicitBase = await server.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+      checkScope: "1.1",
+      base: "HEAD",
+    });
+    expect(explicitBase.isError).toBeUndefined();
+    const explicitPayload = structured<{ ok: boolean; baseRef: string }>(
+      explicitBase,
+    );
+    expect(explicitPayload.ok).toBe(true);
+    expect(explicitPayload.baseRef).toBe("HEAD");
+  });
+
+  it("returns isError: true with structured violations for out-of-scope and manager-exclusive files", async () => {
+    const repo = repoWithTasks();
+    writeRepoFiles(repo.cwd, {
+      "src/b.ts": "export const b = 2;\n",
+      "openspec/changes/alpha-tasks/tasks.md": `${TASKS_MD}\n<!-- note -->\n`,
+    });
+    const server = createServer({ cwd: repo.cwd });
+
+    const result = await server.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+      checkScope: "1.1",
+      base: "HEAD",
+    });
+    expect(result.isError).toBe(true);
+    const payload = structured<{
+      ok: boolean;
+      taskId: string;
+      violations: Array<{ file: string; reason: string }>;
+    }>(result);
+    expect(payload.ok).toBe(false);
+    expect(payload.taskId).toBe("1.1");
+    expect(payload.violations).toContainEqual(
+      expect.objectContaining({ file: "src/b.ts", reason: "out-of-scope" }),
+    );
+    expect(payload.violations).toContainEqual(
+      expect.objectContaining({
+        file: "openspec/changes/alpha-tasks/tasks.md",
+        reason: "manager-exclusive",
+      }),
+    );
+  });
+
+  it("returns isError: true for base without checkScope and invalid change ids", async () => {
+    const repo = repoWithTasks();
+    const server = createServer({ cwd: repo.cwd });
+
+    const baseOnly = await server.callTool("sdo_tasks", {
+      change: "alpha-tasks",
+      base: "HEAD",
+    });
+    expect(baseOnly.isError).toBe(true);
+    const basePayload = structured<{
+      ok: boolean;
+      tool: string;
+      issues: Array<{ path: string; message: string }>;
+    }>(baseOnly);
+    expect(basePayload.ok).toBe(false);
+    expect(basePayload.tool).toBe("sdo_tasks");
+    expect(basePayload.issues).toContainEqual(
+      expect.objectContaining({
+        path: "base",
+        message: expect.stringContaining("checkScope"),
+      }),
+    );
+
+    const badChange = await server.callTool("sdo_tasks", {
+      change: "Bad_Change",
+    });
+    expect(badChange.isError).toBe(true);
+    const badPayload = structured<{ issues: Array<{ path: string }> }>(
+      badChange,
+    );
+    expect(badPayload.issues).toContainEqual(
+      expect.objectContaining({ path: "change" }),
+    );
   });
 });
 

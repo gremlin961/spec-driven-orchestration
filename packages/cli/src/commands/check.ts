@@ -1,9 +1,18 @@
-import type { SdoDiagnostic } from "@gremlin961/sdo-core";
-import type { CommandResult } from "@gremlin961/sdo-forge";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  globsPotentiallyOverlap,
+  parseTasksMarkdown,
+  resolveTaskWaves,
+  type ChangeId,
+  type SdoDiagnostic,
+} from "@gremlin961/sdo-core";
+import type { CommandResult, ForgeAdapter } from "@gremlin961/sdo-forge";
+import type { SnapshotChangeEntry } from "@gremlin961/sdo-conflicts";
 import type { CheckCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
-import type { CheckPayload } from "../index.js";
-import { emitOfflineNotice, loadForRead, writeJson } from "./shared.js";
+import type { CheckPayload, LoadedRepoPortfolio } from "../index.js";
+import { emitOfflineNotice, resolveReadPortfolio, writeJson } from "./shared.js";
 
 const OPENSPEC_VALIDATE_ARGS = [
   "validate",
@@ -97,11 +106,93 @@ function parseOpenspecFailureDiagnostics(
   return diagnostics;
 }
 
+async function readTasksMarkdownForCheck(
+  ctx: CommandContext,
+  portfolio: LoadedRepoPortfolio,
+  adapter: ForgeAdapter,
+  entry: SnapshotChangeEntry,
+): Promise<string | null> {
+  const repoPath = `openspec/changes/${entry.change}/tasks.md`;
+  try {
+    return await readFile(join(ctx.cwd, repoPath), "utf8");
+  } catch {
+    // Fall through to committed/PR content.
+  }
+  if (entry.provenance.source === "main") {
+    const result = await ctx.runner(
+      "git",
+      ["show", `${portfolio.baseRef}:${repoPath}`],
+      { cwd: ctx.cwd },
+    );
+    return result.exitCode === 0 ? result.stdout : null;
+  }
+  if (entry.provenance.headSha !== undefined) {
+    try {
+      const content = await adapter.readFileAtRef(
+        entry.provenance.headSha,
+        repoPath,
+      );
+      if (content !== null) {
+        return content;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function collectTaskWaveDiagnostics(
+  change: ChangeId,
+  markdown: string,
+  allChanges: readonly SnapshotChangeEntry[],
+): SdoDiagnostic[] {
+  const parsed = parseTasksMarkdown(markdown, change);
+  const resolved = resolveTaskWaves(parsed.tasks, { changeId: change });
+  const diagnostics: SdoDiagnostic[] = [
+    ...parsed.diagnostics,
+    ...resolved.diagnostics,
+  ];
+
+  const seenOverlaps = new Set<string>();
+  for (const task of parsed.tasks) {
+    if (task.owns.length === 0) {
+      continue;
+    }
+    const taskLabel = task.id ?? `task#${task.index + 1}`;
+    for (const other of allChanges) {
+      if (other.change === change) {
+        continue;
+      }
+      for (const ownsGlob of task.owns) {
+        for (const surfaceGlob of other.manifest.shared_surfaces) {
+          if (!globsPotentiallyOverlap(ownsGlob, surfaceGlob)) {
+            continue;
+          }
+          const key = `${change}|${taskLabel}|${other.change}|${ownsGlob}|${surfaceGlob}`;
+          if (seenOverlaps.has(key)) {
+            continue;
+          }
+          seenOverlaps.add(key);
+          diagnostics.push({
+            code: "TASK_SHARED_SURFACE_OVERLAP",
+            severity: "warning",
+            message: `Task '${taskLabel}' in change '${change}' owns glob '${ownsGlob}', which overlaps shared surface '${surfaceGlob}' of change '${other.change}'`,
+            change,
+          });
+        }
+      }
+    }
+  }
+
+  return diagnostics;
+}
+
 export async function runCheckCommand(
   command: CheckCommand,
   ctx: CommandContext,
 ): Promise<number> {
-  const portfolio = await loadForRead(ctx, {
+  const { portfolio, adapter } = await resolveReadPortfolio(ctx, {
     offline: command.offline,
     ...(command.change !== undefined ? { targetChange: command.change } : {}),
   });
@@ -193,6 +284,28 @@ export async function runCheckCommand(
       severity: "error",
       message: `Online CI check requires GitHub forge access, but forge degraded offline (${portfolio.offlineReason ?? "unavailable"}). Provide GH_TOKEN or explicitly pass --offline for committed-tree-only checks.`,
     });
+  }
+
+  const taskTargetChanges = portfolio.snapshot.changes.filter(
+    (entry) => command.change === undefined || entry.change === command.change,
+  );
+  for (const entry of taskTargetChanges) {
+    const markdown = await readTasksMarkdownForCheck(
+      ctx,
+      portfolio,
+      adapter,
+      entry,
+    );
+    if (markdown === null) {
+      continue;
+    }
+    diagnostics.push(
+      ...collectTaskWaveDiagnostics(
+        entry.change,
+        markdown,
+        portfolio.snapshot.changes,
+      ),
+    );
   }
 
   const ok =

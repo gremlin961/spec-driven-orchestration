@@ -2,7 +2,11 @@ import type {
   ChangeId,
   ContractHash,
   DependencyGraphResult,
+  ParsedTaskItem,
   SdoDiagnostic,
+  TaskId,
+  TaskScopeViolation,
+  TaskWave,
 } from "@gremlin961/sdo-core";
 import type {
   CommandRunner,
@@ -29,6 +33,7 @@ import { runClaimCommand } from "./commands/claim.js";
 import { runTakeoverCommand } from "./commands/takeover.js";
 import { runBriefCommand } from "./commands/brief.js";
 import { runInitCommand } from "./commands/init.js";
+import { runTasksCommand } from "./commands/tasks.js";
 
 export type { TakeoverMode };
 
@@ -127,6 +132,8 @@ export async function runCli(
         return await runTakeoverCommand(command, ctx);
       case "brief":
         return await runBriefCommand(command, ctx);
+      case "tasks":
+        return await runTasksCommand(command, ctx);
       case "init":
         return await runInitCommand(command, ctx);
     }
@@ -160,6 +167,36 @@ export interface BriefPayload {
   sharedSurfaces: string[];
   warnings: string[];
   verifyCommand: string;
+  taskWaves?: {
+    valid: boolean;
+    source: string;
+    waves: TaskWave[];
+    diagnostics: SdoDiagnostic[];
+  };
+}
+
+export interface TaskWavesPayload {
+  ok: boolean;
+  change: ChangeId;
+  source: "working-tree" | "main" | string;
+  forgeAvailable: boolean;
+  offlineReason?: string;
+  valid: boolean;
+  tasks: ParsedTaskItem[];
+  waves: TaskWave[];
+  diagnostics: SdoDiagnostic[];
+}
+
+export interface TaskScopePayload {
+  ok: boolean;
+  change: ChangeId;
+  taskId: TaskId;
+  baseRef: string;
+  owns: string[];
+  changedFiles: string[];
+  allowedFiles: string[];
+  violations: TaskScopeViolation[];
+  diagnostics: SdoDiagnostic[];
 }
 
 export interface CheckPayload {

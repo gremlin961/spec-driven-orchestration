@@ -9,6 +9,7 @@ export const COMMAND_NAMES = [
   "claim",
   "takeover",
   "brief",
+  "tasks",
   "init",
 ] as const;
 
@@ -116,6 +117,15 @@ export interface BriefCommand {
   change: ChangeId;
 }
 
+export interface TasksCommand {
+  command: "tasks";
+  json: boolean;
+  offline: boolean;
+  change: ChangeId;
+  checkScope?: string;
+  base?: string;
+}
+
 export interface InitCommand {
   command: "init";
   json: boolean;
@@ -138,6 +148,7 @@ export type ParsedCommand =
   | ClaimCommand
   | TakeoverCommand
   | BriefCommand
+  | TasksCommand
   | InitCommand;
 
 export type ParseArgsResult =
@@ -194,6 +205,11 @@ const COMMAND_FLAGS: Readonly<Record<CommandName, Record<string, FlagSpec>>> = {
   },
   brief: {
     ...COMMON_READ_FLAGS,
+  },
+  tasks: {
+    ...COMMON_READ_FLAGS,
+    "--check-scope": { kind: "string", prop: "checkScope" },
+    "--base": { kind: "string", prop: "base" },
   },
   init: {
     "--json": { kind: "boolean", prop: "json" },
@@ -569,6 +585,30 @@ export function parseArgs(argv: readonly string[]): ParseArgsResult {
         },
       };
     }
+    case "tasks": {
+      const changeCheck = requirePositionalChange(command, positionals);
+      if (!changeCheck.ok) {
+        return error(changeCheck.message);
+      }
+      const checkScope = values["checkScope"];
+      const base = values["base"];
+      if (typeof base === "string" && typeof checkScope !== "string") {
+        return error(
+          "Flag '--base' requires '--check-scope' for 'sdo tasks'",
+        );
+      }
+      return {
+        kind: "command",
+        command: {
+          command: "tasks",
+          json,
+          offline,
+          change: changeCheck.change,
+          ...(typeof checkScope === "string" ? { checkScope } : {}),
+          ...(typeof base === "string" ? { base } : {}),
+        },
+      };
+    }
     case "init": {
       const positionalCheck = expectNoPositionals(command, positionals);
       if (!positionalCheck.ok) {
@@ -639,6 +679,7 @@ Commands:
   claim      Atomically acquire a change lease and open a Draft PR
   takeover   Reclaim a stale or orphaned change lease via CAS handoff (resume|reset)
   brief      Print a deterministic, harness-agnostic handoff brief for a change
+  tasks      Plan intra-PR task waves and verify task scope against git diffs
   init       Non-destructively bootstrap SDO schema, config, skills, CI, and AGENTS.md
 
 Options:
@@ -691,6 +732,13 @@ Refuses active leases unless --force is explicitly passed.
 
 Print a deterministic handoff brief with goal, artifact paths, upstream Interface Contracts,
 shared surfaces, active warnings, and the repository verify command.
+`,
+  tasks: `Usage: sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]
+
+Compute deterministic intra-PR execution waves from openspec/changes/<change>/tasks.md.
+With --check-scope <task-id>, verify git changed/untracked files (relative to --base,
+default HEAD) against that task's declared owns globs.
+Exits 1 when task metadata/waves are invalid or scope violations exist.
 `,
   init: `Usage: sdo init [--skills-dir <dir>] [--verify-cmd <cmd>] [--cli-pkg <pkg>] [--no-ci] [--no-skills] [--no-agents] [--force] [--dry-run] [--json]
 

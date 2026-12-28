@@ -12,6 +12,7 @@ import {
   runCaptured,
   sdoTrailerBody,
   writeChange,
+  writeRepoFiles,
   type TempRepo,
 } from "./__tests__/fixtures.js";
 import type { CheckPayload } from "./index.js";
@@ -489,5 +490,272 @@ describe("sdo check", () => {
     const payload = json.json<CheckPayload>();
     expect(payload.openspecValid).toBe(false);
     expect(payload.ok).toBe(false);
+  });
+
+  it("fails on malformed inline task metadata in an active change's tasks.md", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "broken-meta",
+      tasks: [
+        "## 1. Work",
+        "",
+        "- [ ] 1.1 Broken <!-- sdo: { owns: [ unclosed -->",
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "INVALID_TASK_METADATA",
+        severity: "error",
+        change: "broken-meta",
+      }),
+    );
+  });
+
+  it("fails on cyclic task dependencies", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "cyclic-tasks",
+      tasks: [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 First <!-- sdo: { owns: ["packages/a/**"], depends_on: ["1.2"] } -->',
+        '- [ ] 1.2 Second <!-- sdo: { owns: ["packages/b/**"], depends_on: ["1.1"] } -->',
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "TASK_CYCLE",
+        severity: "error",
+        change: "cyclic-tasks",
+      }),
+    );
+  });
+
+  it("fails on dangling task dependencies", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "dangling-task",
+      tasks: [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 Orphan dependency <!-- sdo: { owns: ["packages/a.ts"], depends_on: ["9.9"] } -->',
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "DANGLING_TASK_DEPENDENCY",
+        severity: "error",
+        change: "dangling-task",
+      }),
+    );
+  });
+
+  it("fails on manager-exclusive owns paths in a task", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "manager-owned",
+      tasks: [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 Edit tasks.md <!-- sdo: { owns: ["openspec/changes/manager-owned/tasks.md"] } -->',
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "manager-owned", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "MANAGER_EXCLUSIVE_PATH",
+        severity: "error",
+        change: "manager-owned",
+      }),
+    );
+  });
+
+  it("catches invalid uncommitted local tasks.md edits", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "local-edit" });
+    writeRepoFiles(repo.cwd, {
+      "openspec/changes/local-edit/tasks.md": [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 Bad <!-- sdo: { owns: ["packages/a.ts"], depends_on: ["9.9"] } -->',
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "local-edit", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(1);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(false);
+    expect(payload.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: "DANGLING_TASK_DEPENDENCY",
+        severity: "error",
+        change: "local-edit",
+      }),
+    );
+  });
+
+  it("warns on task owns overlapping another active change's shared_surfaces without blocking", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "task-owner",
+      tasks: [
+        "## 1. Work",
+        "",
+        '- [ ] 1.1 Touch core <!-- sdo: { owns: ["packages/core/src/**"] } -->',
+        "",
+      ].join("\n"),
+    });
+    addMainChange(repo.cwd, {
+      change: "surface-peer",
+      sharedSurfaces: ["packages/core/src/index.ts"],
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(0);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(true);
+    const overlaps = payload.diagnostics.filter(
+      (diagnostic) => diagnostic.code === "TASK_SHARED_SURFACE_OVERLAP",
+    );
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]).toMatchObject({
+      code: "TASK_SHARED_SURFACE_OVERLAP",
+      severity: "warning",
+      change: "task-owner",
+    });
+    expect(overlaps[0]!.message).toContain("surface-peer");
+    expect(overlaps[0]!.message).toContain("packages/core/src/index.ts");
+
+    const human = await runCaptured(["check"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(human.exitCode).toBe(0);
+    expect(human.stdout).toContain("Check: PASS");
+    expect(human.stdout).toContain("TASK_SHARED_SURFACE_OVERLAP");
+  });
+
+  it("ignores unannotated tasks.md files and exits 0", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, {
+      change: "plain-tasks",
+      tasks: [
+        "## 1. Work",
+        "",
+        "- [ ] 1.1 Do first thing",
+        "- [x] 1.2 Do second thing",
+        "",
+      ].join("\n"),
+    });
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(0);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(true);
+    expect(payload.diagnostics).toEqual([]);
+  });
+
+  it("does not validate tasks.md in archived changes", async () => {
+    const repo = committedRepo();
+    addMainChange(repo.cwd, { change: "active-ok" });
+    writeChange(repo.cwd, {
+      change: "old-archived",
+      archivedDate: "2026-12-26",
+      tasks: [
+        "## 1. Work",
+        "",
+        "- [ ] 1.1 Broken <!-- sdo: { owns: [ unclosed -->",
+        "",
+      ].join("\n"),
+    });
+    pushMain(repo.cwd);
+    const adapter = new MockForgeAdapter();
+    const runner = createTestRunner({ openspec: OPENSPEC_OK });
+
+    const json = await runCaptured(["check", "--json"], {
+      cwd: repo.cwd,
+      now: () => FIXED_NOW,
+      runner,
+      adapterFactory: onlineAdapter(adapter),
+    });
+    expect(json.exitCode).toBe(0);
+    const payload = json.json<CheckPayload>();
+    expect(payload.ok).toBe(true);
+    expect(payload.diagnostics).toEqual([]);
   });
 });
