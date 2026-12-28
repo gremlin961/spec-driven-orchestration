@@ -1,0 +1,12 @@
+version: 1
+portfolio: v0-post-release
+lane: feature
+depends_on: []
+shared_surfaces:
+  - "packages/core/src/index.ts"
+  - "packages/cli/src/args.ts"
+  - "packages/cli/src/index.ts"
+  - "packages/mcp/src/tools.ts"
+  - "openspec/schemas/sdo/schema.yaml"
+  - "skills/sdo-execute/SKILL.md"
+contract_files: []
