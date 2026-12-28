@@ -1,0 +1,8 @@
+version: 1
+portfolio: v0-post-release
+lane: chore
+depends_on: []
+shared_surfaces:
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []
