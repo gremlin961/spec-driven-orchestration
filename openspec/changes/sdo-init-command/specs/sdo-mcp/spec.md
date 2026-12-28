@@ -1,0 +1,36 @@
+## MODIFIED Requirements
+
+### Requirement: Stateless JSON-RPC 2.0 MCP stdio protocol handling
+The `@sdo/mcp` server SHALL implement stateless MCP over newline-delimited JSON-RPC 2.0 stdio streams supporting `initialize`, `notifications/initialized`, `ping`, `tools/list`, and `tools/call` without maintaining mutable portfolio caches between requests.
+
+#### Scenario: Client completes MCP initialize handshake and lists tools
+- **WHEN** an MCP client sends JSON-RPC requests for `initialize`, `notifications/initialized`, and `tools/list`
+- **THEN** the server responds to `initialize` with `protocolVersion`, `serverInfo` (`name: "@sdo/mcp"`), and `capabilities: { tools: {} }`, sends no response to the `notifications/initialized` notification, and returns all 9 SDO tool definitions with valid JSON Schema `inputSchema` objects for `tools/list`
+
+#### Scenario: Unknown method or malformed JSON returns standard JSON-RPC error
+- **WHEN** the server receives malformed JSON or an unsupported JSON-RPC method name
+- **THEN** it returns a JSON-RPC error response with code `-32700` (Parse error) or `-32601` (Method not found) and keeps the stdio stream alive for subsequent requests
+
+### Requirement: Structured SDO MCP tools matching CLI semantics
+The `@sdo/mcp` server SHALL expose `sdo_graph`, `sdo_status`, `sdo_ready`, `sdo_conflicts`, `sdo_check`, `sdo_brief`, `sdo_claim`, `sdo_takeover`, and `sdo_init` delegating to the same stateless core/CLI pipeline and returning deterministic JSON payloads.
+
+#### Scenario: Read tools return structured JSON content and preserve offline degradation
+- **WHEN** a client calls `sdo_status`, `sdo_graph`, `sdo_ready`, `sdo_conflicts`, `sdo_check`, or `sdo_brief` with `offline: true` (or when forge access is unavailable)
+- **THEN** the tool returns MCP `content` containing serialized JSON (and `structuredContent` matching the parsed object) with `forgeAvailable: false` where applicable and never fabricates `ready_to_claim` status
+
+#### Scenario: `sdo_check` and `sdo_conflicts` surface gate failures cleanly
+- **WHEN** `sdo_check` or `sdo_conflicts` encounters error-severity findings or failed validation gates
+- **THEN** the tool returns the full JSON diagnostic payload with `isError: true` so MCP clients can distinguish failing gates from clean passes while still inspecting structured findings
+
+## ADDED Requirements
+
+### Requirement: Safe-by-default `sdo_init` MCP guardrail
+`sdo_init` SHALL default `dryRun` to `true` so agents invoking MCP tools cannot scaffold or modify repository files accidentally without explicitly opting into writes (`dryRun: false`).
+
+#### Scenario: Calling `sdo_init` without `dryRun` performs a dry-run preview only
+- **WHEN** a client calls `sdo_init` with `{}` or `{ cwd: "/path/to/repo" }` (omitting `dryRun`)
+- **THEN** the server executes `sdo init --dry-run --json`, performs zero filesystem writes, and returns the structured `InitPayload` preview with `dryRun: true`
+
+#### Scenario: Calling `sdo_init` with explicit `dryRun: false` delegates to live `sdo init`
+- **WHEN** a client calls `sdo_init` with `{ cwd: "/path/to/repo", skillsDir: ".agents/skills", verifyCmd: "npm test", dryRun: false }`
+- **THEN** the server delegates to live `sdo init --skills-dir .agents/skills --verify-cmd "npm test" --json` and returns the structured `InitPayload` (or `isError: true` if the target directory is not a Git repository or arguments are invalid)
