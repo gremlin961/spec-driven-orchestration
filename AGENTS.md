@@ -20,6 +20,8 @@
 ## Release & Publishing Policy
 
 - **No auto-publish on merge:** Merging to `main` validates specs, tests, and builds only; it does not auto-publish npm packages or cut releases.
+- **Lockstep versioning & release reminder:** All 5 `@gremlin961/sdo-*` packages share one lockstep semver version (`pnpm release:bump <patch|minor|major|x.y.z>`). Whenever a PR modifies runtime code under `packages/` or bundled assets under `openspec/schemas/sdo/` or `skills/`, remind the user at handoff that `main` will have unreleased package changes once merged (never bump, tag, or publish without explicit approval).
+- **OIDC tag-triggered releases:** Publish releases by pushing a matching `vX.Y.Z` tag (or manual `workflow_dispatch`) to `.github/workflows/release.yml`, which uses npm Trusted Publishing (OIDC) with `--provenance` (never store long-lived npm tokens in Git).
 - **Tiers for external actions:**
   1. **No extra approval:** anything shipping via a merged PR; read-only GitHub/OpenSpec inspection (`gh pr list`, `sdo status/ready/conflicts/check`).
   2. **Pre-approved by the plan:** opening/updating Draft PRs and `<!-- sdo:v1 ... -->` trailers for a claimed change via `sdo claim` or active task execution.

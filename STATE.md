@@ -2,7 +2,7 @@
 
 ## Current Release & Status
 
-- **Stage:** v0.1.0 Packaging Ready — all v0 wedge waves (PRs #2, #5, #6, #8, #11, #12), field-test fixes (PR #23), concurrency hardening (PR #25), `sdo-init-command` (PR #27), and `npm-publishing` chore (`@gremlin961/sdo-*` at `0.1.0`, MIT license) complete
+- **Stage:** v0.1.0 Published on npm + OIDC Release Automation — all 5 `@gremlin961/sdo-*` packages live at `0.1.0` (MIT), plus tag-triggered OIDC `.github/workflows/release.yml` and `pnpm release:bump` (`release-automation` chore)
 - **OpenSpec version verified:** `1.11.0` (`openspec/config.yaml` default schema switched to `sdo`; `openspec/schemas/sdo/` validated)
 - **Packages (`0.1.0`, MIT):** `pnpm` workspace with `@gremlin961/sdo-core` (`packages/core/`), `@gremlin961/sdo-conflicts` (`packages/conflicts/`), `@gremlin961/sdo-forge` (`packages/forge/`), `@gremlin961/sdo-cli` (`packages/cli/`, 9 commands including `sdo init` with bundled schema/skill assets), and `@gremlin961/sdo-mcp` (`packages/mcp/`, 9 structured tools including safe-by-default `sdo_init`); `pnpm verify` and `pnpm release:pack-check` pass from a clean checkout
 - **Skills & CI:** Complete 4-skill catalog under `skills/` (`sdo-plan-portfolio`, `sdo-dispatch`, `sdo-execute`, `sdo-reconcile`) validated by `packages/cli/src/skills.test.ts`, plus `.github/workflows/sdo-check.yml` (`ready_for_review` trigger, PR-change-scoped online `pnpm sdo check <change> --ci` failing closed on forge unavailability, and `--ci --offline` on `push` to `main`) and GitHub `main` branch protection (`strict: true`, `Verify & SDO gate` required)

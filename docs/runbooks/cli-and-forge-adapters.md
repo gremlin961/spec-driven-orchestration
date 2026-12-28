@@ -75,7 +75,10 @@
 - On `push` to `main` (and non-SDO branches), CI runs `pnpm sdo check --ci --offline` so committed DAG/OpenSpec health is checked without failing `main` due to open downstream Draft PRs.
 - **Required GitHub repository setting (TOCTOU protection):** Enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) in branch protection for `main` so a downstream PR with a green check cannot merge after an upstream contract amendment lands on `main`.
 
-## Manual npm Release (`@gremlin961/sdo-*`)
-- Packages publish publicly under `@gremlin961/sdo-{core,conflicts,forge,cli,mcp}` (`MIT` license, `publishConfig.access: "public"`).
-- `pnpm -r publish` rewrites `workspace:*` dependencies to exact semver ranges in topological order (`core` → `forge`/`conflicts` → `cli` → `mcp`).
-- Always run `pnpm release:pack-check` before `pnpm release:publish` to confirm `dist/`, `LICENSE`, and `packages/cli/assets/` are packaged cleanly with zero test files. Never auto-publish on merge to `main`.
+## npm Release Process (`@gremlin961/sdo-*`, OIDC Trusted Publishing)
+- Packages publish publicly in lockstep under `@gremlin961/sdo-{core,conflicts,forge,cli,mcp}` (`MIT` license, `publishConfig.access: "public"`).
+- **GitHub Actions OIDC release (`.github/workflows/release.yml`):** Triggered explicitly on `v[0-9]+.[0-9]+.[0-9]+*` tags or manual `workflow_dispatch` (with optional `dry_run: true`). Never auto-publishes on merge to `main`.
+  - Runs on Node 24 (`npm >= 11.5.1`) with `id-token: write` and `contents: write` — **no `NPM_TOKEN` or `NODE_AUTH_TOKEN`** env vars (so npm uses OIDC natively).
+  - Verifies lockstep versions across all 5 packages (and tag match `v<version>`), runs `pnpm verify` + OpenSpec validation, packs each package with `pnpm pack` (rewriting `workspace:*` → exact semver and asserting zero `"workspace:"` remain), publishes tarballs via native `npm publish --access public --provenance` in topological order (`core` → `conflicts` → `forge` → `cli` → `mcp`, skipping already-published versions idempotently), and creates the GitHub Release.
+- **One-time npmjs.com Trusted Publisher config (per package):** Under each package's Settings → Trusted Publisher → GitHub Actions, set Organization/user `gremlin961`, Repository `spec-driven-orchestration`, Workflow filename `release.yml`, Environment *(blank)*.
+- **Version bumps:** Use `pnpm release:bump <patch|minor|major|x.y.z> [--dry-run]` (`scripts/bump-version.mjs`) on a chore PR before tagging. Always run `pnpm release:pack-check` before cutting a release.
