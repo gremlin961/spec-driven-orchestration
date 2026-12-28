@@ -1,0 +1,12 @@
+version: 1
+portfolio: v0-wedge
+lane: feature
+depends_on: []
+shared_surfaces:
+  - "packages/cli/package.json"
+  - "packages/cli/src/args.ts"
+  - "packages/cli/src/index.ts"
+  - "packages/cli/src/skills.test.ts"
+  - "packages/mcp/src/tools.ts"
+  - "README.md"
+contract_files: []
