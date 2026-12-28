@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CommandResult } from "@sdo/forge";
 import {
@@ -18,9 +21,13 @@ import {
 } from "./index.js";
 
 const repos: TempRepo[] = [];
+const tempDirs: string[] = [];
 afterEach(() => {
   for (const repo of repos.splice(0)) {
     repo.cleanup();
+  }
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -97,7 +104,7 @@ const SHARED_SPEC =
   "## ADDED Requirements\n\n### Requirement: Shared behavior\n\nThe system SHALL provide shared behavior.\n\n#### Scenario: Works\n- **WHEN** invoked\n- **THEN** it works\n";
 
 describe("SDO_MCP_TOOLS definitions", () => {
-  it("declares all 8 tools with valid JSON Schema object inputs", () => {
+  it("declares all 9 tools with valid JSON Schema object inputs", () => {
     expect(SDO_MCP_TOOLS.map((tool) => tool.name)).toEqual([
       "sdo_graph",
       "sdo_status",
@@ -107,6 +114,7 @@ describe("SDO_MCP_TOOLS definitions", () => {
       "sdo_brief",
       "sdo_claim",
       "sdo_takeover",
+      "sdo_init",
     ]);
     for (const tool of SDO_MCP_TOOLS) {
       expect(tool.description.length).toBeGreaterThan(0);
@@ -117,7 +125,7 @@ describe("SDO_MCP_TOOLS definitions", () => {
     }
   });
 
-  it("documents required change input and safe dryRun default on sdo_claim and sdo_takeover", () => {
+  it("documents required change input and safe dryRun default on sdo_claim, sdo_takeover, and sdo_init", () => {
     const brief = SDO_MCP_TOOLS.find((tool) => tool.name === "sdo_brief")!;
     expect(brief.inputSchema["required"]).toEqual(["change"]);
 
@@ -150,6 +158,21 @@ describe("SDO_MCP_TOOLS definitions", () => {
       type: "string",
       enum: ["resume", "reset"],
     });
+
+    const init = SDO_MCP_TOOLS.find((tool) => tool.name === "sdo_init")!;
+    expect(init.inputSchema["required"]).toBeUndefined();
+    expect(init.description).toContain("dryRun");
+    const initProps = init.inputSchema["properties"] as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(initProps["dryRun"]).toMatchObject({
+      type: "boolean",
+      default: true,
+    });
+    expect(initProps["skillsDir"]?.["type"]).toBe("string");
+    expect(initProps["verifyCmd"]?.["type"]).toBe("string");
+    expect(initProps["cliPkg"]?.["type"]).toBe("string");
   });
 });
 
@@ -694,6 +717,88 @@ describe("sdo_takeover tool", () => {
       mode: "steal",
     });
     expect(badMode.isError).toBe(true);
+  });
+});
+
+describe("sdo_init tool", () => {
+  it("defaults dryRun to true with zero filesystem writes", async () => {
+    const repo = committedRepo();
+    const server = createServer({ cwd: repo.cwd });
+
+    const result = await server.callTool("sdo_init", {});
+    expect(result.isError).toBeUndefined();
+    const payload = structured<{
+      ok: boolean;
+      dryRun: boolean;
+      actions: Array<{ path: string; status: string }>;
+    }>(result);
+    expect(payload.ok).toBe(true);
+    expect(payload.dryRun).toBe(true);
+    expect(payload.actions.some((a) => a.path === "openspec/config.yaml")).toBe(
+      true,
+    );
+    expect(existsSync(join(repo.cwd, "openspec"))).toBe(false);
+    expect(existsSync(join(repo.cwd, "skills"))).toBe(false);
+    expect(existsSync(join(repo.cwd, ".github"))).toBe(false);
+    expect(existsSync(join(repo.cwd, "AGENTS.md"))).toBe(false);
+  });
+
+  it("writes scaffolded files when dryRun: false is explicitly provided", async () => {
+    const repo = committedRepo();
+    const server = createServer({ cwd: repo.cwd });
+
+    const result = await server.callTool("sdo_init", {
+      cwd: repo.cwd,
+      skillsDir: ".agents/skills",
+      verifyCmd: "npm test",
+      cliPkg: "@acme/sdo-cli",
+      dryRun: false,
+    });
+    expect(result.isError).toBeUndefined();
+    const payload = structured<{
+      ok: boolean;
+      dryRun: boolean;
+      actions: Array<{ path: string; status: string }>;
+    }>(result);
+    expect(payload.ok).toBe(true);
+    expect(payload.dryRun).toBe(false);
+    expect(existsSync(join(repo.cwd, "openspec/schemas/sdo/schema.yaml"))).toBe(
+      true,
+    );
+    expect(existsSync(join(repo.cwd, "openspec/config.yaml"))).toBe(true);
+    expect(
+      existsSync(join(repo.cwd, ".agents/skills/sdo-execute/SKILL.md")),
+    ).toBe(true);
+    const workflow = readFileSync(
+      join(repo.cwd, ".github/workflows/sdo-check.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain("run: npm test");
+    expect(workflow).toContain(
+      'npx --yes @acme/sdo-cli check "${SDO_CHANGE}" --ci',
+    );
+  });
+
+  it("returns isError: true outside a Git repository or on invalid arguments", async () => {
+    const nonGit = mkdtempSync(join(tmpdir(), "sdo-mcp-init-nongit-"));
+    tempDirs.push(nonGit);
+    const server = createServer({ cwd: nonGit });
+
+    const nonGitRes = await server.callTool("sdo_init", { cwd: nonGit });
+    expect(nonGitRes.isError).toBe(true);
+    const nonGitPayload = structured<{ ok: boolean; error: string }>(nonGitRes);
+    expect(nonGitPayload.ok).toBe(false);
+    expect(nonGitPayload.error).toMatch(/not inside a Git repository/i);
+
+    const badPath = await server.callTool("sdo_init", {
+      skillsDir: "../escape",
+    });
+    expect(badPath.isError).toBe(true);
+
+    const unknownArg = await server.callTool("sdo_init", {
+      bogus: true,
+    });
+    expect(unknownArg.isError).toBe(true);
   });
 });
 

@@ -28,6 +28,7 @@ import { runCheckCommand } from "./commands/check.js";
 import { runClaimCommand } from "./commands/claim.js";
 import { runTakeoverCommand } from "./commands/takeover.js";
 import { runBriefCommand } from "./commands/brief.js";
+import { runInitCommand } from "./commands/init.js";
 
 export type { TakeoverMode };
 
@@ -126,6 +127,8 @@ export async function runCli(
         return await runTakeoverCommand(command, ctx);
       case "brief":
         return await runBriefCommand(command, ctx);
+      case "init":
+        return await runInitCommand(command, ctx);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -207,5 +210,25 @@ export interface TakeoverPayload {
   prUrl?: string;
   headSha?: string;
   upstreamContracts: Record<ChangeId, ContractHash>;
+  error?: string;
+}
+
+export type InitActionStatus = "created" | "updated" | "skipped";
+
+export interface InitAction {
+  /** POSIX-style relative path from the resolved repository root (e.g. "openspec/config.yaml"). */
+  path: string;
+  status: InitActionStatus;
+  reason?: string;
+}
+
+export interface InitPayload {
+  ok: boolean;
+  dryRun: boolean;
+  /** Resolved Git repository root directory (`git rev-parse --show-toplevel`). */
+  cwd: string;
+  actions: InitAction[];
+  warnings: string[];
+  nextSteps: string[];
   error?: string;
 }

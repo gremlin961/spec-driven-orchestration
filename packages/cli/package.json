@@ -1,7 +1,7 @@
 {
   "name": "@sdo/cli",
   "version": "0.0.1",
-  "description": "Stateless sdo CLI: 3-source portfolio loader and graph/status/ready/conflicts/check/claim/brief commands",
+  "description": "Stateless sdo CLI: 3-source portfolio loader and graph/status/ready/conflicts/check/claim/takeover/brief/init commands",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,11 +14,12 @@
   "bin": {
     "sdo": "./dist/bin.js"
   },
-  "files": ["dist"],
+  "files": ["dist", "assets"],
   "scripts": {
-    "build": "pnpm --filter @sdo/core build && pnpm --filter @sdo/conflicts build && pnpm --filter @sdo/forge build && tsc -p tsconfig.build.json",
+    "sync-assets": "node scripts/sync-assets.mjs",
+    "build": "pnpm --filter @sdo/core build && pnpm --filter @sdo/conflicts build && pnpm --filter @sdo/forge build && node scripts/sync-assets.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "node scripts/sync-assets.mjs && vitest run"
   },
   "dependencies": {
     "@sdo/conflicts": "workspace:*",

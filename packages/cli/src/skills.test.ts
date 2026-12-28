@@ -20,6 +20,7 @@ const VALID_SUBCOMMANDS = new Set([
   "claim",
   "takeover",
   "brief",
+  "init",
 ]);
 
 interface SkillDoc {
