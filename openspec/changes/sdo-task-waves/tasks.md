@@ -9,7 +9,7 @@
 
 ## 2. CLI Integration (`sdo tasks`, `sdo brief`, `sdo check`)
 
-- [ ] 2.1 Add `tasks` command parsing (`sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]`) in `packages/cli/src/args.ts`, implement `packages/cli/src/commands/tasks.ts` (`TaskWavesPayload` & `TaskScopePayload`), export payload types and wire `runCli` in `packages/cli/src/index.ts`, and verify with unit/integration tests (`packages/cli/src/tasks.test.ts`, `packages/cli/src/args.test.ts`)
+- [x] 2.1 Add `tasks` command parsing (`sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]`) in `packages/cli/src/args.ts`, implement `packages/cli/src/commands/tasks.ts` (`TaskWavesPayload` & `TaskScopePayload`), export payload types and wire `runCli` in `packages/cli/src/index.ts`, and verify with unit/integration tests (`packages/cli/src/tasks.test.ts`, `packages/cli/src/args.test.ts`)
   <!-- sdo:
   depends_on: ["1.2"]
   owns: ["packages/cli/src/args.ts", "packages/cli/src/args.test.ts", "packages/cli/src/commands/tasks.ts", "packages/cli/src/tasks.test.ts", "packages/cli/src/index.ts"]

@@ -222,6 +222,44 @@ describe("parseArgs valid invocations", () => {
     });
   });
 
+  it("parses tasks with optional scope, base, and flags", () => {
+    expect(expectCommand(["tasks", "my-change"])).toEqual({
+      command: "tasks",
+      json: false,
+      offline: false,
+      change: "my-change",
+    });
+    expect(
+      expectCommand([
+        "tasks",
+        "my-change",
+        "--check-scope",
+        "1.1",
+        "--base",
+        "origin/main",
+        "--json",
+        "--offline",
+      ]),
+    ).toEqual({
+      command: "tasks",
+      json: true,
+      offline: true,
+      change: "my-change",
+      checkScope: "1.1",
+      base: "origin/main",
+    });
+    expect(
+      expectCommand(["tasks", "my-change", "--check-scope=2.1", "--base=HEAD~1"]),
+    ).toEqual({
+      command: "tasks",
+      json: false,
+      offline: false,
+      change: "my-change",
+      checkScope: "2.1",
+      base: "HEAD~1",
+    });
+  });
+
   it("parses init with defaults and flags", () => {
     expect(expectCommand(["init"])).toEqual({
       command: "init",
@@ -283,8 +321,14 @@ describe("parseArgs valid invocations", () => {
     expect(getHelpText()).toContain("Usage:");
     expect(getHelpText()).toContain("graph");
     expect(getHelpText()).toContain("init");
+    expect(getHelpText()).toContain("tasks");
     expect(getHelpText("graph")).toContain("Usage: sdo graph");
     expect(getHelpText("init")).toContain("Usage: sdo init");
+    expect(getHelpText("tasks")).toContain("Usage: sdo tasks <change>");
+    expect(parseArgs(["tasks", "--help"])).toEqual({
+      kind: "help",
+      command: "tasks",
+    });
   });
 });
 
@@ -327,6 +371,22 @@ describe("parseArgs usage errors", () => {
     expect(expectError(["graph", "a"])).toMatch(/Unexpected argument 'a'/);
     expect(expectError(["conflicts", "Bad_ID"])).toMatch(/Invalid change id/);
     expect(expectError(["claim", "Bad_ID"])).toMatch(/Invalid change id/);
+    expect(expectError(["tasks"])).toMatch(/Missing required <change>/);
+    expect(expectError(["tasks", "a", "b"])).toMatch(/Unexpected argument 'b'/);
+    expect(expectError(["tasks", "Bad_ID"])).toMatch(/Invalid change id/);
+  });
+
+  it("rejects --base without --check-scope for tasks", () => {
+    expect(
+      expectError(["tasks", "my-change", "--base", "HEAD~1"]),
+    ).toBe(
+      "Flag '--base' requires '--check-scope' for 'sdo tasks'",
+    );
+    const result = parseArgs(["tasks", "my-change", "--base=HEAD"]);
+    expect(result).toEqual({
+      kind: "error",
+      message: "Flag '--base' requires '--check-scope' for 'sdo tasks'",
+    });
   });
 
   it("rejects combining --mermaid and --json", () => {
