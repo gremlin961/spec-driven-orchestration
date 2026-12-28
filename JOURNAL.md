@@ -1,5 +1,17 @@
 # JOURNAL.md
 
+## 2026-12-28 — Intra-PR Task Waves & Scope Verification: `sdo-task-waves`
+
+- **Delivered:**
+  - **Shared glob matcher (`@gremlin961/sdo-core`):** Moved `globsPotentiallyOverlap` into `packages/core/src/glob.ts`, added `globMatchesPath`, exported both from `@gremlin961/sdo-core`, and re-exported `globsPotentiallyOverlap` from `@gremlin961/sdo-conflicts`.
+  - **Task-wave engine (`@gremlin961/sdo-core`):** Added `parseTasksMarkdown`, `resolveTaskWaves`, and `checkTaskScope` (`packages/core/src/tasks.ts`) parsing inline and indented `<!-- sdo: ... -->` YAML annotations (`owns`, `depends_on`, `reads`) on `tasks.md` items — ignoring fenced code blocks and inline backtick code spans — with overlapping-`owns` auto-serialization, read-after-write ordering, unannotated serial barriers, manager-exclusive path checks, cycle/dangling/self-dependency diagnostics, and git changed/untracked file scope verification.
+  - **CLI integration (`@gremlin961/sdo-cli`):** Added `sdo tasks <change> [--check-scope <task-id>] [--base <ref>] [--json] [--offline]` (10 commands total); extended `sdo brief` with resolved `taskWaves` and `sdo check` to validate active `tasks.md` annotations and emit `TASK_SHARED_SURFACE_OVERLAP` warnings.
+  - **MCP integration (`@gremlin961/sdo-mcp`):** Added read-only `sdo_tasks` as the 10th MCP tool (`{ cwd?, change, checkScope?, base?, offline? }`, no `dryRun`).
+  - **Schema, skills & docs:** Documented optional `<!-- sdo: ... -->` task-wave annotations and manager-exclusive `tasks.md` ownership in `openspec/schemas/sdo/schema.yaml` and `tasks.md` template, updated `skills/sdo-execute/SKILL.md` with optional Manager Agent intra-PR wave execution + scope checks, added `tasks` to `VALID_SUBCOMMANDS` in `packages/cli/src/skills.test.ts`, and updated `README.md`, `STATE.md`, and `JOURNAL.md`; archived `sdo-task-waves`.
+- **Lessons:**
+  - When scanning `tasks.md` for `<!-- sdo: ... -->` comments, skip inline backtick code spans as well as fenced code blocks so documentation examples in backticks are never misparsed as real task annotations.
+  - Dogfooded the feature during Phase 2: used `sdo tasks --check-scope` to verify each sub-agent's diff stayed within its declared `owns` globs and ran disjoint waves (including parallel documentation/verification work) concurrently.
+
 ## 2026-12-28 — OIDC Release Automation & Lockstep Versioning: `release-automation`
 
 - **Delivered:**

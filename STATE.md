@@ -4,7 +4,7 @@
 
 - **Stage:** v0.1.0 Published on npm + OIDC Release Automation — all 5 `@gremlin961/sdo-*` packages live at `0.1.0` (MIT), plus tag-triggered OIDC `.github/workflows/release.yml` and `pnpm release:bump` (`release-automation` chore)
 - **OpenSpec version verified:** `1.11.0` (`openspec/config.yaml` default schema switched to `sdo`; `openspec/schemas/sdo/` validated)
-- **Packages (`0.1.0`, MIT):** `pnpm` workspace with `@gremlin961/sdo-core` (`packages/core/`), `@gremlin961/sdo-conflicts` (`packages/conflicts/`), `@gremlin961/sdo-forge` (`packages/forge/`), `@gremlin961/sdo-cli` (`packages/cli/`, 9 commands including `sdo init` with bundled schema/skill assets), and `@gremlin961/sdo-mcp` (`packages/mcp/`, 9 structured tools including safe-by-default `sdo_init`); `pnpm verify` and `pnpm release:pack-check` pass from a clean checkout
+- **Packages (`0.1.0`, MIT):** `pnpm` workspace with `@gremlin961/sdo-core` (`packages/core/`), `@gremlin961/sdo-conflicts` (`packages/conflicts/`), `@gremlin961/sdo-forge` (`packages/forge/`), `@gremlin961/sdo-cli` (`packages/cli/`, 10 commands including `sdo tasks` and `sdo init` with bundled schema/skill assets), and `@gremlin961/sdo-mcp` (`packages/mcp/`, 10 structured tools including read-only `sdo_tasks` and safe-by-default `sdo_init`); `pnpm verify` and `pnpm release:pack-check` pass from a clean checkout
 - **Skills & CI:** Complete 4-skill catalog under `skills/` (`sdo-plan-portfolio`, `sdo-dispatch`, `sdo-execute`, `sdo-reconcile`) validated by `packages/cli/src/skills.test.ts`, plus `.github/workflows/sdo-check.yml` (`ready_for_review` trigger, PR-change-scoped online `pnpm sdo check <change> --ci` failing closed on forge unavailability, and `--ci --offline` on `push` to `main`) and GitHub `main` branch protection (`strict: true`, `Verify & SDO gate` required)
 - **Git remote:** `git@github.com:gremlin961/spec-driven-orchestration.git`
 
@@ -22,6 +22,7 @@
 | 6 | `sdo-takeover-and-ci-hardening` | `feature` | — | CAS-protected `sdo takeover` (`resume`/`reset`) + `sdo_takeover` MCP tool, downstream-scoped drift filtering, fail-closed `sdo check --ci`, `ready_for_review` + change-scoped CI gate | Archived on `main` (PR #25) |
 | 7 | `sdo-init-command` | `feature` | — | Bundled schema/skill assets in CLI, non-destructive `sdo init` bootstrap command, safe-by-default `sdo_init` MCP tool | Archived on `main` (PR #27) |
 | 8 | `npm-publishing` | `chore` | — | MIT `LICENSE`, `@gremlin961/sdo-*` package scope at `0.1.0`, `publishConfig` + npm metadata, manual `release:pack-check` / `release:publish` scripts | Chore PR (`sdo/chore/npm-publishing`) |
+| 9 | `sdo-task-waves` | `feature` | — | Shared glob matcher + `tasks.md` inline `<!-- sdo: ... -->` task-wave parser/solver/scope checker in `@gremlin961/sdo-core`, `sdo tasks` CLI with `brief`/`check` integration, `sdo_tasks` 10th MCP tool, schema/template/`sdo-execute` docs | Archived on `main` (PR #32) |
 
 ## Active / Parked Changes
 

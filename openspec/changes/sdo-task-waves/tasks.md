@@ -32,7 +32,7 @@
   depends_on: ["2.2"]
   owns: ["openspec/schemas/sdo/schema.yaml", "openspec/schemas/sdo/templates/tasks.md", "skills/sdo-execute/SKILL.md", "packages/cli/src/skills.test.ts"]
   -->
-- [ ] 3.3 Update `README.md`, `STATE.md`, and `JOURNAL.md` documenting `sdo tasks`, `sdo_tasks`, and inline `tasks.md` task-wave annotations; verify docs match CLI/MCP help output
+- [x] 3.3 Update `README.md`, `STATE.md`, and `JOURNAL.md` documenting `sdo tasks`, `sdo_tasks`, and inline `tasks.md` task-wave annotations; verify docs match CLI/MCP help output
   <!-- sdo:
   depends_on: ["3.1", "3.2"]
   owns: ["README.md", "STATE.md", "JOURNAL.md"]
@@ -40,4 +40,4 @@
 
 ## 4. Verification & Archive
 
-- [ ] 4.1 Merge `origin/main` (never rebase pushed Draft PR), run `pnpm verify`, `sdo check sdo-task-waves --json`, `openspec schema validate sdo`, `openspec validate --all --strict`, archive via `openspec archive sdo-task-waves`, re-run verification, and confirm all CI checks pass before marking ready for human review
+- [x] 4.1 Merge `origin/main` (never rebase pushed Draft PR), run `pnpm verify`, `sdo check sdo-task-waves --json`, `openspec schema validate sdo`, `openspec validate --all --strict`, archive via `openspec archive sdo-task-waves`, re-run verification, and confirm all CI checks pass before marking ready for human review
