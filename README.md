@@ -4,7 +4,11 @@
 
 ## Agent & Harness Quickstart (One-Shot Setup)
 
-Point any coding harness (Claude Code, Codex, Cursor, OpenCode, Antigravity, etc.) at this README inside an existing Git repository and follow steps 1–5. You do **not** need to clone this repository — `@gremlin961/sdo-cli` bundles the SDO OpenSpec schema, all 4 SDO skills, the CI workflow, and the `AGENTS.md` block.
+**Using a coding agent** (Claude Code, Codex, Cursor, OpenCode, Antigravity, T3 Code): open your target Git repository and send it this prompt:
+
+> Follow the **Agent & Harness Quickstart** in `https://github.com/gremlin961/spec-driven-orchestration/blob/main/README.md` to set up SDO and the SDO MCP server in this repository.
+
+**Instructions for the agent (or manual setup):** Execute steps 1–5 below inside the target Git repository. You do **not** need to clone this repository — `@gremlin961/sdo-cli` bundles the SDO OpenSpec schema, all 4 SDO skills, the CI workflow, and the `AGENTS.md` block.
 
 ### 1. Preflight Checks
 
