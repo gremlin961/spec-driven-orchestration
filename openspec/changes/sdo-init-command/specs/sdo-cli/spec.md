@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Bundled SDO schema and skill assets in `@sdo/cli`
-The `@sdo/cli` package SHALL bundle the canonical SDO OpenSpec schema (`openspec/schemas/sdo/` including `schema.yaml` and all 5 templates) and all four SDO agent skills (`skills/sdo-plan-portfolio`, `skills/sdo-dispatch`, `skills/sdo-execute`, `skills/sdo-reconcile`) into `packages/cli/assets/` during build, ship `"files": ["dist", "assets"]` in `packages/cli/package.json`, and resolve those bundled assets relative to the `@sdo/cli` package so `sdo init` works identically from monorepo checkouts and standalone npm installs (`npm install -g` / `npx`).
+The `@sdo/cli` package SHALL bundle the canonical `sdo` OpenSpec schema and four SDO agent skills into `packages/cli/assets/` during build, publish `"files": ["dist", "assets"]`, and resolve them package-relative so `sdo init` works identically from monorepo checkouts and npm installs.
 
 #### Scenario: Build step bundles canonical schema and skills into `@sdo/cli` package assets
 - **WHEN** `pnpm --filter @sdo/cli build` runs
