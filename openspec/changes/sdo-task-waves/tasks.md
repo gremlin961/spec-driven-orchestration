@@ -27,7 +27,7 @@
   depends_on: ["2.1"]
   owns: ["packages/mcp/src/tools.ts", "packages/mcp/src/tools.test.ts", "packages/mcp/src/protocol.test.ts"]
   -->
-- [ ] 3.2 Update `openspec/schemas/sdo/schema.yaml`, `openspec/schemas/sdo/templates/tasks.md`, `skills/sdo-execute/SKILL.md` (keeping 70–130 lines), and `packages/cli/src/skills.test.ts` (`VALID_SUBCOMMANDS` + `sdo tasks` assertion); verify `openspec schema validate sdo`, `pnpm --filter @gremlin961/sdo-cli build`, and `pnpm --filter @gremlin961/sdo-cli test` pass (including bundled asset parity)
+- [x] 3.2 Update `openspec/schemas/sdo/schema.yaml`, `openspec/schemas/sdo/templates/tasks.md`, `skills/sdo-execute/SKILL.md` (keeping 70–130 lines), and `packages/cli/src/skills.test.ts` (`VALID_SUBCOMMANDS` + `sdo tasks` assertion); verify `openspec schema validate sdo`, `pnpm --filter @gremlin961/sdo-cli build`, and `pnpm --filter @gremlin961/sdo-cli test` pass (including bundled asset parity)
   <!-- sdo:
   depends_on: ["2.2"]
   owns: ["openspec/schemas/sdo/schema.yaml", "openspec/schemas/sdo/templates/tasks.md", "skills/sdo-execute/SKILL.md", "packages/cli/src/skills.test.ts"]
