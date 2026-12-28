@@ -14,7 +14,7 @@
   depends_on: ["1.2"]
   owns: ["packages/cli/src/args.ts", "packages/cli/src/args.test.ts", "packages/cli/src/commands/tasks.ts", "packages/cli/src/tasks.test.ts", "packages/cli/src/index.ts"]
   -->
-- [ ] 2.2 Extend `sdo brief` (`packages/cli/src/commands/brief.ts`) with resolved `taskWaves` and extend `sdo check` (`packages/cli/src/commands/check.ts`) to validate active `tasks.md` annotations and emit `TASK_SHARED_SURFACE_OVERLAP` warnings; verify `pnpm --filter @gremlin961/sdo-cli test` passes
+- [x] 2.2 Extend `sdo brief` (`packages/cli/src/commands/brief.ts`) with resolved `taskWaves` and extend `sdo check` (`packages/cli/src/commands/check.ts`) to validate active `tasks.md` annotations and emit `TASK_SHARED_SURFACE_OVERLAP` warnings; verify `pnpm --filter @gremlin961/sdo-cli test` passes
   <!-- sdo:
   depends_on: ["2.1"]
   owns: ["packages/cli/src/commands/brief.ts", "packages/cli/src/brief.test.ts", "packages/cli/src/commands/check.ts", "packages/cli/src/check.test.ts"]
@@ -22,7 +22,7 @@
 
 ## 3. MCP Tool, Schema, Skills & Docs
 
-- [ ] 3.1 Add the read-only `sdo_tasks` MCP tool (`packages/mcp/src/tools.ts`, 10 tools total) and update `packages/mcp/src/tools.test.ts` and `packages/mcp/src/protocol.test.ts`; verify `pnpm --filter @gremlin961/sdo-mcp test` passes
+- [x] 3.1 Add the read-only `sdo_tasks` MCP tool (`packages/mcp/src/tools.ts`, 10 tools total) and update `packages/mcp/src/tools.test.ts` and `packages/mcp/src/protocol.test.ts`; verify `pnpm --filter @gremlin961/sdo-mcp test` passes
   <!-- sdo:
   depends_on: ["2.1"]
   owns: ["packages/mcp/src/tools.ts", "packages/mcp/src/tools.test.ts", "packages/mcp/src/protocol.test.ts"]

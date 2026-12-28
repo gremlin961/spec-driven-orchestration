@@ -8,6 +8,7 @@ export type SdoMcpToolName =
   | "sdo_conflicts"
   | "sdo_check"
   | "sdo_brief"
+  | "sdo_tasks"
   | "sdo_claim"
   | "sdo_takeover"
   | "sdo_init";
@@ -89,6 +90,20 @@ const briefArgsSchema = z
     offline: offlineSchema,
   })
   .strict();
+
+const tasksArgsSchema = z
+  .object({
+    cwd: cwdSchema,
+    change: changeIdSchema,
+    checkScope: z.string().min(1).optional(),
+    base: z.string().min(1).optional(),
+    offline: offlineSchema,
+  })
+  .strict()
+  .refine(
+    (value) => value.base === undefined || value.checkScope !== undefined,
+    { message: "'base' requires 'checkScope' to be specified", path: ["base"] },
+  );
 
 const claimArgsSchema = z
   .object({
@@ -255,6 +270,37 @@ export const SDO_MCP_TOOLS: readonly McpToolDefinition[] = [
           type: "string",
           pattern: CHANGE_ID_REGEX.source,
           description: "Active or open-Spec-PR change id to describe.",
+        },
+        offline: OFFLINE_SCHEMA,
+      },
+    },
+  },
+  {
+    name: "sdo_tasks",
+    description:
+      "Resolve deterministic intra-PR task waves from tasks.md annotations, or with checkScope verify that changed files stay within the task's owns globs. Returns isError: true when wave validation or scope verification fails. Mirrors `sdo tasks <change> [--check-scope <task-id>] [--base <ref>] --json`.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["change"],
+      properties: {
+        cwd: CWD_SCHEMA,
+        change: {
+          type: "string",
+          pattern: CHANGE_ID_REGEX.source,
+          description: "Change id whose tasks.md is inspected.",
+        },
+        checkScope: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Task id to verify changed files against via `--check-scope <task-id>`.",
+        },
+        base: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Base Git ref for scope diffing (`--base <ref>`). Valid only when checkScope is specified.",
         },
         offline: OFFLINE_SCHEMA,
       },
@@ -585,6 +631,22 @@ export async function executeSdoMcpTool(
       const args = validated.data;
       const argv = ["brief", args.change, "--json"];
       if (args.offline === true) argv.push("--offline");
+      return runToolCli(argv, args.cwd, options);
+    }
+    case "sdo_tasks": {
+      const validated = validateArgs(name, tasksArgsSchema, rawArgs);
+      if (!validated.ok) return validated.result;
+      const args = validated.data;
+      const argv = [
+        "tasks",
+        args.change,
+        "--json",
+        ...(args.checkScope !== undefined
+          ? ["--check-scope", args.checkScope]
+          : []),
+        ...(args.base !== undefined ? ["--base", args.base] : []),
+        ...(args.offline === true ? ["--offline"] : []),
+      ];
       return runToolCli(argv, args.cwd, options);
     }
     case "sdo_claim": {

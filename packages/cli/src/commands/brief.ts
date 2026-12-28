@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   extractInterfaceContracts,
+  parseTasksMarkdown,
+  resolveTaskWaves,
   type ChangeId,
   type ChangeProvenance,
   type ContractHash,
@@ -101,6 +103,37 @@ async function readGitText(
     cwd: ctx.cwd,
   });
   return result.exitCode === 0 ? result.stdout : null;
+}
+
+interface BriefTasksSource {
+  markdown: string;
+  source: string;
+}
+
+async function readBriefTasksMarkdown(
+  ctx: CommandContext,
+  portfolio: LoadedRepoPortfolio,
+  adapter: ForgeAdapter,
+  entry: SnapshotChangeEntry,
+): Promise<BriefTasksSource | null> {
+  const repoPath = `openspec/changes/${entry.change}/tasks.md`;
+  try {
+    const local = await readFile(join(ctx.cwd, repoPath), "utf8");
+    return { markdown: local, source: "working-tree" };
+  } catch {
+    // Fall through to portfolio provenance (main or open PR head).
+  }
+  const markdown = await readArtifactText(
+    ctx,
+    portfolio,
+    adapter,
+    entry,
+    "tasks.md",
+  );
+  if (markdown === null) {
+    return null;
+  }
+  return { markdown, source: briefSource(entry.provenance) };
 }
 
 export async function runBriefCommand(
@@ -204,6 +237,26 @@ export async function runBriefCommand(
     ...new Set(portfolio.conflicts.findings.map((finding) => finding.message)),
   ];
 
+  const tasksSource = await readBriefTasksMarkdown(
+    ctx,
+    portfolio,
+    adapter,
+    entry,
+  );
+  let taskWaves: BriefPayload["taskWaves"];
+  if (tasksSource !== null) {
+    const parsed = parseTasksMarkdown(tasksSource.markdown, command.change);
+    const resolved = resolveTaskWaves(parsed.tasks, {
+      changeId: command.change,
+    });
+    taskWaves = {
+      valid: parsed.ok && resolved.valid,
+      source: tasksSource.source,
+      waves: parsed.ok ? resolved.waves : [],
+      diagnostics: [...parsed.diagnostics, ...resolved.diagnostics],
+    };
+  }
+
   const payload: BriefPayload = {
     change: command.change,
     source: briefSource(entry.provenance),
@@ -221,6 +274,7 @@ export async function runBriefCommand(
     sharedSurfaces: [...entry.manifest.shared_surfaces],
     warnings,
     verifyCommand: "pnpm verify",
+    ...(taskWaves !== undefined ? { taskWaves } : {}),
   };
 
   if (command.json) {
@@ -291,6 +345,31 @@ export async function runBriefCommand(
     }
   }
   lines.push("");
+  if (payload.taskWaves !== undefined) {
+    lines.push("## Task Waves");
+    lines.push(`- Source: ${payload.taskWaves.source}`);
+    lines.push(`- Valid: ${payload.taskWaves.valid ? "yes" : "no"}`);
+    if (payload.taskWaves.waves.length === 0) {
+      lines.push("- Waves: (none)");
+    } else {
+      for (const wave of payload.taskWaves.waves) {
+        const kind = wave.barrier ? "serial barrier" : wave.mode;
+        const taskIds = wave.tasks.map(
+          (task) => task.id ?? `task#${task.index + 1}`,
+        );
+        lines.push(`- Wave ${wave.wave} (${kind}): ${taskIds.join(", ")}`);
+      }
+    }
+    if (payload.taskWaves.diagnostics.length > 0) {
+      lines.push("- Diagnostics:");
+      for (const diagnostic of payload.taskWaves.diagnostics) {
+        lines.push(
+          `  - [${diagnostic.severity}] ${diagnostic.code}: ${diagnostic.message}`,
+        );
+      }
+    }
+    lines.push("");
+  }
   ctx.stdout(`${lines.join("\n")}\n`);
   return 0;
 }
