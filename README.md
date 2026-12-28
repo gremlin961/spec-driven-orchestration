@@ -2,6 +2,94 @@
 
 **Spec-Driven Orchestration (SDO)** is an additive multi-workstream orchestration layer built on top of stock [OpenSpec](https://openspec.dev/) (`1.11.0+`). It turns repo-native specs into a deterministic, harness-agnostic coordination plane for `N humans × M agents` working across parallel git worktrees, orchestrators (T3 Code, Orca, Herdr), and persistent background agents.
 
+## Agent & Harness Quickstart (One-Shot Setup)
+
+Point any coding harness (Claude Code, Codex, Cursor, OpenCode, Antigravity, etc.) at this README inside an existing Git repository and follow steps 1–5. You do **not** need to clone this repository — `@gremlin961/sdo-cli` bundles the SDO OpenSpec schema, all 4 SDO skills, the CI workflow, and the `AGENTS.md` block.
+
+### 1. Preflight Checks
+
+Requires **Node `>=22`**, **`openspec` `1.11.0+`** on `PATH`, and **`gh`** (authenticated via `gh auth login` for online PR/lease features; read commands degrade cleanly offline with `--offline`).
+
+```bash
+node -v                         # >= 22.0.0
+openspec --version || npm install -g @fission-ai/openspec
+gh auth status                  # optional; required for live PR/lease commands
+# Optional global CLI install (or use npx @gremlin961/sdo-cli below):
+npm install -g @gremlin961/sdo-cli
+```
+
+### 2. Initialize Stock OpenSpec Skills (If Not Already Initialized)
+
+The four `sdo-*` skills compose with stock OpenSpec skills (`openspec-explore`, `openspec-propose`, `openspec-apply-change`, `openspec-verify-change`, `openspec-archive-change`). If the target repository has not initialized OpenSpec yet, run:
+
+```bash
+openspec init
+```
+
+Select your harness(es) so the stock `openspec-*` skills are installed alongside `openspec/`.
+
+### 3. Bootstrap SDO into the Repository (`sdo init`)
+
+Pick the `--skills-dir` path your harness auto-discovers:
+
+| Harness / Setup | Recommended `--skills-dir` |
+| --- | --- |
+| Claude Code | `.claude/skills` |
+| Codex / OpenCode / Antigravity / T3 Code | `.agents/skills` |
+| Cursor | `.cursor/skills` |
+| Repo-local default (harness-agnostic) | `skills` *(default)* |
+
+Preview every file first, then apply:
+
+```bash
+# Preview all planned file creations/updates without writing to disk
+npx @gremlin961/sdo-cli init --skills-dir <harness-skills-dir> --dry-run
+
+# Bootstrap openspec/schemas/sdo/, openspec/config.yaml, skills, .github/workflows/sdo-check.yml, and AGENTS.md
+npx @gremlin961/sdo-cli init --skills-dir <harness-skills-dir>
+```
+
+- **Non-destructive & idempotent:** Existing `openspec/config.yaml` keeps its comments, `context:`, and `rules:` verbatim while switching `schema: sdo`; `AGENTS.md` is updated strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers; differing pre-existing unmanaged files are skipped unless `--force` is passed.
+- **Smart defaults & opt-outs:** `--verify-cmd` auto-detects `scripts.verify` → `scripts.test` from `package.json` (respecting `pnpm`/`yarn`/`npm`/`bun`, falling back to `pnpm verify` with a warning). Pass `--no-ci`, `--no-skills`, or `--no-agents` to omit optional artifacts.
+
+### 4. Register the SDO MCP Server (`@gremlin961/sdo-mcp`, Recommended)
+
+Exposes all 10 SDO commands as structured JSON-RPC 2.0 MCP tools over stdio (zero daemon, zero database). Mutating tools (`sdo_claim`, `sdo_takeover`, `sdo_init`) default to `dryRun: true` for safety.
+
+**Claude Code CLI:**
+```bash
+claude mcp add sdo -- npx -y @gremlin961/sdo-mcp
+```
+
+**Codex CLI:**
+```bash
+codex mcp add sdo -- npx -y @gremlin961/sdo-mcp
+```
+
+**Cursor / OpenCode / Antigravity / generic JSON MCP clients** (add to your MCP config, or configure via T3 Code's MCP server settings):
+```json
+{
+  "mcpServers": {
+    "sdo": {
+      "command": "npx",
+      "args": ["-y", "@gremlin961/sdo-mcp"]
+    }
+  }
+}
+```
+
+### 5. Verify & Enable Branch Protection
+
+```bash
+openspec schema validate sdo
+npx @gremlin961/sdo-cli check --offline
+npx @gremlin961/sdo-cli status              # confirms forgeAvailable: true when gh is authenticated
+```
+
+Commit the scaffolded files on a branch/PR. After `.github/workflows/sdo-check.yml` merges to `main`, the repository owner should enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) on `main` branch protection to prevent out-of-date merges.
+
+---
+
 ## What This Repo Ships
 - **Custom OpenSpec Schema (`openspec/schemas/sdo/`):** Adds per-change `coordination.yaml` (`hard` vs. `contract` DAG edges, `shared_surfaces`, `lane`) and `## Interface Contracts` seam discipline without patching OpenSpec.
 - **Agent Skills (`skills/*/SKILL.md` — complete 4-skill catalog):** Composable orchestration loops layered on stock `openspec-*` skills, validated by `packages/cli/src/skills.test.ts`:
@@ -15,11 +103,21 @@
   - `@gremlin961/sdo-forge` (`packages/forge/`) — `ForgeAdapter`, `GitHubForgeAdapter` (`gh`), `GitOnlyAdapter` offline fallback, FSM derivation.
   - `@gremlin961/sdo-cli` (`packages/cli/`) — the `sdo` binary with 10 commands including `sdo tasks`, bundled SDO schema/skill assets, and `sdo init`, plus programmatic `loadRepoPortfolio` / `runCli` exports.
   - `@gremlin961/sdo-mcp` (`packages/mcp/`) — stateless stdio MCP server (`sdo-mcp` binary) exposing all ten SDO operations (including read-only `sdo_tasks`) as structured JSON-RPC 2.0 MCP tools with zero daemon or database.
-- **CI Gate (`.github/workflows/sdo-check.yml`):** Runs `pnpm verify`, schema/OpenSpec validation (active + archived), and change-scoped online `pnpm sdo check <change> --ci` on SDO pull requests (including `ready_for_review` transitions, failing closed if forge access is unavailable) plus `--ci --offline` on `push` to `main`. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` to prevent post-green-check TOCTOU merges.
+- **CI Gate (`.github/workflows/sdo-check.yml`):** Runs repo verification, schema/OpenSpec validation (active + archived), and change-scoped online `sdo check <change> --ci` on SDO pull requests (including `ready_for_review` transitions, failing closed if forge access is unavailable) plus `--ci --offline` on `push` to `main`.
 
-## CLI Quickstart
+## Phase 2 Workstream Loop
 
-Requires Node `>=22` (CI uses 24), `pnpm` 12, and `openspec` `1.11.0+` on `PATH` (`npm install -g @fission-ai/openspec`). GitHub-backed features shell out to the `gh` CLI; when `gh` is unavailable or `--offline` is passed, read commands fall back to `GitOnlyAdapter` and report `forgeAvailable: false` without fabricating `ready_to_claim` status.
+1. `sdo ready --json` → pick a `ready_to_claim` change.
+2. `sdo brief <change> --json` → read goal, artifact paths, upstream `## Interface Contracts`, shared surfaces, resolved `taskWaves`, warnings.
+3. `sdo claim <change> --dry-run --json` → then `sdo claim <change> --harness <name> --agent <id> --json` to acquire `sdo/impl/<change>` atomically and open a Draft PR with the `<!-- sdo:v1 ... -->` trailer.
+4. Follow `openspec-apply-change` / `openspec-verify-change`. For larger changes, `tasks.md` may carry inline `<!-- sdo: ... -->` task-wave annotations (`owns`, `depends_on`, `reads`); plan deterministic intra-PR waves with `sdo tasks <change> --json`, let a Manager Agent fan out parallel subagents only across disjoint waves (unannotated tasks are serial barriers; `tasks.md` and branch commits stay manager-exclusive), verify each subagent's diff with `sdo tasks <change> --check-scope <task-id> --base <ref> --json`, and flag contract amendments with `sdo conflicts`.
+5. `git fetch origin && git merge origin/main` (never rebase after pushing).
+6. Satisfy any `contract` reconciliation gate, then `sdo check <change> --json`.
+7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
+
+## Local Development & CLI Reference
+
+For developing inside this monorepo (requires Node `>=22`, `pnpm` 12, and `openspec` `1.11.0+`):
 
 ```bash
 pnpm install
@@ -45,60 +143,16 @@ pnpm sdo brief <change> [--json] [--offline]
 
 Exit codes: `0` success / gates passed; `1` domain failure (invalid DAG, OpenSpec validation error, error-severity conflicts, blocked `contract` reconcile gate, ineligible/raced `claim`); `2` usage or unexpected runtime error. `sdo status`/`sdo ready`/etc. emit human output by default and pure JSON with `--json` (offline notices go to stderr in `--json` mode).
 
-### Adopting SDO in an Existing Repository
+## MCP Server Reference (`@gremlin961/sdo-mcp`)
 
-From inside any existing Git repository, install `@gremlin961/sdo-cli` globally or invoke via `npx`:
+`@gremlin961/sdo-mcp` is a thin, stateless, newline-delimited JSON-RPC 2.0 MCP stdio server over the same `@gremlin961/sdo-cli` `runCli` pipeline (no external MCP SDK dependency). Supported MCP protocol versions: `2025-03-26` (default) and `2024-11-05`. `stdout` carries strictly newline-delimited JSON-RPC 2.0 messages; diagnostics go to `stderr`.
 
-```bash
-# Install globally (optional)
-npm install -g @gremlin961/sdo-cli @fission-ai/openspec
-
-# Preview every file that will be created or updated without writing to disk
-npx @gremlin961/sdo-cli init --dry-run
-
-# Bootstrap openspec/schemas/sdo/, openspec/config.yaml, skills/, .github/workflows/sdo-check.yml, and AGENTS.md
-npx @gremlin961/sdo-cli init
-```
-
-- **Non-destructive & idempotent:** Existing `openspec/config.yaml` files keep their comments, `context:`, and `rules:` verbatim while switching `schema: sdo`; `AGENTS.md` is updated strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers; differing pre-existing unmanaged files are skipped unless `--force` is passed.
-- **Smart defaults:** `--skills-dir` defaults to `skills`, `--verify-cmd` auto-detects `scripts.verify` → `scripts.test` from `package.json` (respecting `pnpm`/`yarn`/`npm`/`bun`, falling back to `pnpm verify` with a warning), and `--cli-pkg` defaults dynamically to `@gremlin961/sdo-cli` (read from `packages/cli/package.json` `name`).
-- **Opt-outs:** Pass `--no-ci`, `--no-skills`, or `--no-agents` to omit optional artifacts. Enable **"Require branches to be up to date before merging"** (or Merge Queue) in GitHub branch protection for `main` after committing `.github/workflows/sdo-check.yml`.
-
-### Phase 2 Workstream Loop
-
-1. `sdo ready --json` → pick a `ready_to_claim` change.
-2. `sdo brief <change> --json` → read goal, artifact paths, upstream `## Interface Contracts`, shared surfaces, warnings.
-3. `sdo claim <change> --dry-run --json` → then `sdo claim <change> --harness <name> --agent <id> --json` to acquire `sdo/impl/<change>` atomically and open a Draft PR with the `<!-- sdo:v1 ... -->` trailer.
-4. Follow `openspec-apply-change` / `openspec-verify-change`. For larger changes, `tasks.md` may carry inline `<!-- sdo: ... -->` task-wave annotations (`owns`, `depends_on`, `reads`); plan deterministic intra-PR waves with `sdo tasks <change> --json`, let a Manager Agent fan out parallel subagents only across disjoint waves (unannotated tasks are serial barriers; `tasks.md` and branch commits stay manager-exclusive), verify each subagent's diff with `sdo tasks <change> --check-scope <task-id> --base <ref> --json`, and flag contract amendments with `sdo conflicts`.
-5. `git fetch origin && git merge origin/main` (never rebase after pushing).
-6. Satisfy any `contract` reconciliation gate, then `sdo check <change> --json`.
-7. Archive via `openspec-archive-change`, re-verify, push, mark the PR ready for human review, and stop.
-
-Agent instructions live under `skills/`: plan with [sdo-plan-portfolio](skills/sdo-plan-portfolio/SKILL.md), dispatch with [sdo-dispatch](skills/sdo-dispatch/SKILL.md), implement with [sdo-execute](skills/sdo-execute/SKILL.md), and resolve drift with [sdo-reconcile](skills/sdo-reconcile/SKILL.md).
-
-## MCP Server Quickstart (`@gremlin961/sdo-mcp`)
-
-`@gremlin961/sdo-mcp` is a thin, stateless, newline-delimited JSON-RPC 2.0 MCP stdio server over the same `@gremlin961/sdo-cli` `runCli` pipeline (no external MCP SDK dependency). Run it directly via `npx` or from a local build (`pnpm verify` / `pnpm --filter @gremlin961/sdo-mcp build`):
+Quick smoke test from a local checkout (`pnpm verify` / `pnpm --filter @gremlin961/sdo-mcp build`):
 
 ```bash
 printf '%s\n%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | pnpm sdo-mcp
-```
-
-Supported MCP protocol versions: `2025-03-26` (default) and `2024-11-05`. `stdout` carries strictly newline-delimited JSON-RPC 2.0 messages; diagnostics go to `stderr`.
-
-MCP client configuration (using published npm package or local checkout):
-
-```json
-{
-  "mcpServers": {
-    "sdo": {
-      "command": "npx",
-      "args": ["-y", "@gremlin961/sdo-mcp"]
-    }
-  }
-}
 ```
 
 Exposed tools mirror the `sdo` CLI 1-to-1 and accept an optional `cwd` per call:
@@ -130,7 +184,7 @@ pnpm release:pack-check
 
 # 2. Merge the version-bump PR to main, then tag to trigger OIDC release + GitHub Release
 git checkout main && git pull --ff-only
-git tag v0.1.1 && git push origin v0.1.1
+git tag v0.1.3 && git push origin v0.1.3
 ```
 
 *(For local emergency publishes without GitHub Actions, `pnpm release:publish` remains available.)*
