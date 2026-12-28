@@ -16,7 +16,7 @@ import {
   type LeasePushResult,
   type PullRequestSummary,
   type RemoteBranchRef,
-} from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
 
 export const FIXED_NOW = new Date("2026-12-27T12:00:00.000Z");
 

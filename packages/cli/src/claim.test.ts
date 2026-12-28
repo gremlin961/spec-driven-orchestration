@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { parseSdoPrTrailer, type ForgeAdapter } from "@sdo/forge";
+import { parseSdoPrTrailer, type ForgeAdapter } from "@gremlin961/sdo-forge";
 import {
   FIXED_NOW,
   MockForgeAdapter,

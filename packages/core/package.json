@@ -1,8 +1,31 @@
 {
-  "name": "@sdo/core",
-  "version": "0.0.1",
+  "name": "@gremlin961/sdo-core",
+  "version": "0.1.0",
   "description": "Stateless core library for Spec-Driven Orchestration (manifest validation, multi-source DAG resolution, contract hashing)",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gremlin961/spec-driven-orchestration.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/gremlin961/spec-driven-orchestration#readme",
+  "bugs": {
+    "url": "https://github.com/gremlin961/spec-driven-orchestration/issues"
+  },
+  "keywords": [
+    "openspec",
+    "sdo",
+    "spec-driven-orchestration",
+    "dag",
+    "orchestration"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -11,7 +34,7 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": ["dist", "LICENSE"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

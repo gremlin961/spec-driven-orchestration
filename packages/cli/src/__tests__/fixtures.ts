@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { SdoPrMeta } from "@sdo/core";
+import type { SdoPrMeta } from "@gremlin961/sdo-core";
 import {
   execCommandRunner,
   type CommandResult,
@@ -20,7 +20,7 @@ import {
   type LeasePushResult,
   type PullRequestSummary,
   type RemoteBranchRef,
-} from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
 import { runCli, type CliDependencies } from "../index.js";
 
 export function git(cwd: string, args: readonly string[]): string {

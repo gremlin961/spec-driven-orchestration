@@ -1,4 +1,4 @@
-import type { SdoPrMeta } from "@sdo/core";
+import type { SdoPrMeta } from "@gremlin961/sdo-core";
 import {
   deleteLeaseBranchWithExpectedSha,
   execCommandRunner,

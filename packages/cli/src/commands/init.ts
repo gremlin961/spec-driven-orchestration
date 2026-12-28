@@ -55,7 +55,7 @@ export function resolveDefaultCliPkg(
   } catch {
     // Fallback below when package.json cannot be read.
   }
-  return "@sdo/cli";
+  return "@gremlin961/sdo-cli";
 }
 
 function collectRelativeFiles(rootDir: string): string[] {

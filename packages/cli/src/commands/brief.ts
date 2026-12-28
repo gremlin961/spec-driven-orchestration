@@ -5,9 +5,9 @@ import {
   type ChangeId,
   type ChangeProvenance,
   type ContractHash,
-} from "@sdo/core";
-import type { ForgeAdapter } from "@sdo/forge";
-import type { SnapshotChangeEntry } from "@sdo/conflicts";
+} from "@gremlin961/sdo-core";
+import type { ForgeAdapter } from "@gremlin961/sdo-forge";
+import type { SnapshotChangeEntry } from "@gremlin961/sdo-conflicts";
 import type { BriefCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import type { BriefPayload, LoadedRepoPortfolio } from "../index.js";

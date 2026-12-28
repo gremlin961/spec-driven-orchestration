@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "@sdo/core": fileURLToPath(new URL("../core/src/index.ts", import.meta.url)),
+      "@gremlin961/sdo-core": fileURLToPath(new URL("../core/src/index.ts", import.meta.url)),
     },
   },
   test: {

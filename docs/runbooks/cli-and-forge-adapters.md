@@ -74,3 +74,8 @@
 - On `pull_request` events for `sdo/{spec,impl,chore}/<change>` branches, CI runs online `pnpm sdo check <change> --ci`. Online `--ci` mode fails closed with `FORGE_UNAVAILABLE_IN_CI` if `ForgeAdapter` degrades offline, and `detectPortfolioConflicts` scopes downstream-owned `contract-drift`/`upstream-contract-archived` errors strictly to `reconcileChange` so downstream lag never deadlocks upstream PRs.
 - On `push` to `main` (and non-SDO branches), CI runs `pnpm sdo check --ci --offline` so committed DAG/OpenSpec health is checked without failing `main` due to open downstream Draft PRs.
 - **Required GitHub repository setting (TOCTOU protection):** Enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) in branch protection for `main` so a downstream PR with a green check cannot merge after an upstream contract amendment lands on `main`.
+
+## Manual npm Release (`@gremlin961/sdo-*`)
+- Packages publish publicly under `@gremlin961/sdo-{core,conflicts,forge,cli,mcp}` (`MIT` license, `publishConfig.access: "public"`).
+- `pnpm -r publish` rewrites `workspace:*` dependencies to exact semver ranges in topological order (`core` → `forge`/`conflicts` → `cli` → `mcp`).
+- Always run `pnpm release:pack-check` before `pnpm release:publish` to confirm `dist/`, `LICENSE`, and `packages/cli/assets/` are packaged cleanly with zero test files. Never auto-publish on merge to `main`.

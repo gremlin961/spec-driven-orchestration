@@ -3,7 +3,7 @@ import {
   computeContractHash,
   extractInterfaceContracts,
   type ContractHash,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import { loadRepoPortfolio } from "./loader.js";
 import {
   FIXED_NOW,

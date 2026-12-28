@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { computeContractHash, extractInterfaceContracts } from "@sdo/core";
+import { computeContractHash, extractInterfaceContracts } from "@gremlin961/sdo-core";
 import {
   FIXED_NOW,
   MockForgeAdapter,

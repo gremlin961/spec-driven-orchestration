@@ -1,5 +1,5 @@
-import type { SdoDiagnostic } from "@sdo/core";
-import type { CommandResult } from "@sdo/forge";
+import type { SdoDiagnostic } from "@gremlin961/sdo-core";
+import type { CommandResult } from "@gremlin961/sdo-forge";
 import type { CheckCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import type { CheckPayload } from "../index.js";

@@ -5,7 +5,7 @@ import type {
   ContractFileEntry,
   ContractHash,
   SdoPrMeta,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import { parseDeltaSpec, type DeltaRequirementEntry } from "./delta-parser.js";
 import { globsPotentiallyOverlap } from "./glob-overlap.js";
 import type {

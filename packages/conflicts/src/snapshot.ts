@@ -8,7 +8,7 @@ import {
   type ContractHash,
   type CoordinationManifest,
   type SdoDiagnostic,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 
 // 3-source Portfolio Snapshot inputs & output
 export interface RawChangeSnapshotInput {

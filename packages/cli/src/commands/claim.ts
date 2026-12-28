@@ -3,8 +3,8 @@ import {
   type ChangeId,
   type ContractHash,
   type SdoPrMeta,
-} from "@sdo/core";
-import { upsertSdoPrTrailer } from "@sdo/forge";
+} from "@gremlin961/sdo-core";
+import { upsertSdoPrTrailer } from "@gremlin961/sdo-forge";
 import type { ClaimCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import type { ClaimPayload } from "../index.js";

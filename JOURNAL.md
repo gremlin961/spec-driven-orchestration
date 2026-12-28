@@ -1,5 +1,14 @@
 # JOURNAL.md
 
+## 2026-12-27 — npm Packaging & Release Prep: `npm-publishing` (`0.1.0`, MIT)
+
+- **Delivered:**
+  - Added root MIT `LICENSE` and per-package `LICENSE` copies shipped in every package's `"files"` list.
+  - Scoped all 5 workspace packages under `@gremlin961`: `@gremlin961/sdo-core`, `@gremlin961/sdo-conflicts`, `@gremlin961/sdo-forge`, `@gremlin961/sdo-cli` (`bin: sdo`), and `@gremlin961/sdo-mcp` (`bin: sdo-mcp`) at version `0.1.0`, updating all internal imports, `tsconfig.json` `paths`, `vitest.config.ts` aliases, `pnpm --filter` scripts, and `pnpm-lock.yaml`.
+  - Preserved MCP protocol `serverInfo.name = "@sdo/mcp"` in `packages/mcp/src/protocol.ts` per `openspec/specs/sdo-mcp/spec.md` so no spec-level behavior changed.
+  - Added `"publishConfig": { "access": "public" }`, `repository`, `homepage`, `bugs`, `keywords`, `engines`, and manual root scripts `pnpm release:pack-check` and `pnpm release:publish` (respecting `AGENTS.md`: no auto-publish on merge).
+  - Updated `README.md`, `STATE.md`, `JOURNAL.md`, and `docs/runbooks/cli-and-forge-adapters.md`; archived `npm-publishing` chore.
+
 ## 2026-12-27 — Repository Bootstrap: `sdo-init-command` (PR #27)
 
 - **Delivered:**

@@ -1,12 +1,12 @@
 import type {
   ChangeId,
   ChangeProvenance,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import type {
   ChangeLifecycleState,
   ChecksState,
   DerivedLease,
-} from "@sdo/forge";
+} from "@gremlin961/sdo-forge";
 import type { ReadyCommand } from "../args.js";
 import type { CommandContext } from "../context.js";
 import {

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CommandResult } from "@sdo/forge";
+import type { CommandResult } from "@gremlin961/sdo-forge";
 import {
   FIXED_NOW,
   MockForgeAdapter,

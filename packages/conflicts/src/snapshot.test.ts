@@ -3,7 +3,7 @@ import {
   computeContractHash,
   extractInterfaceContracts,
   type ChangeProvenance,
-} from "@sdo/core";
+} from "@gremlin961/sdo-core";
 import {
   buildPortfolioSnapshot,
   type RawChangeSnapshotInput,

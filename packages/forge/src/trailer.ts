@@ -1,5 +1,5 @@
-import { isValidChangeId } from "@sdo/core";
-import type { ParseResult, SdoDiagnostic, SdoPhase, SdoPrMeta } from "@sdo/core";
+import { isValidChangeId } from "@gremlin961/sdo-core";
+import type { ParseResult, SdoDiagnostic, SdoPhase, SdoPrMeta } from "@gremlin961/sdo-core";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 const TRAILER_PATTERN = /<!--\s*sdo:v1(?![0-9A-Za-z_-])([\s\S]*?)-->/;
