@@ -40,3 +40,5 @@ export {
   computeContractHash,
   extractInterfaceContracts,
 } from "./contracts.js";
+
+export { globMatchesPath, globsPotentiallyOverlap } from "./glob.js";
