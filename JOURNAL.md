@@ -1,5 +1,23 @@
 # JOURNAL.md
 
+## 2026-12-28 — State Refresh: `update-state`
+
+- **Delivered:**
+  - Updated `STATE.md` to reflect the `0.1.2` npm release, OIDC release automation and lockstep bumps (`v0.1.1`, `v0.1.2`), `sdo-task-waves`, README agent install docs, complete archived change DAG, and cleared the stale `npm-publishing` active/parked entry.
+  - Backfilled `JOURNAL.md` entries for the `0.1.1`/`0.1.2` release bumps and README agent install docs.
+
+## 2026-12-28 — Agent & Harness Installation Docs: `readme-agent-install`, `readme-agent-prompt-wording`
+
+- **Delivered:**
+  - Rewrote `README.md` Quickstart around an Agent & Harness flow: copy-paste human prompt, `sdo init` bootstrap guidance, MCP server registration (`@gremlin961/sdo-mcp`), and verification commands (`openspec schema validate sdo`, `sdo check --offline`, `sdo status`).
+  - Clarified the human copy-paste prompt vs. the agent/manual setup steps 1–5 (`PR #34` → `PR #35`).
+
+## 2026-12-28 — Lockstep Releases: `bump-0-1-1` (PR #30), `bump-0-1-2` (PR #33)
+
+- **Delivered:**
+  - Lockstep-bumped all five `@gremlin961/sdo-*` packages `0.1.0` → `0.1.1` to validate OIDC Trusted Publishing, then `0.1.1` → `0.1.2` to release `sdo-task-waves`.
+  - Tags `v0.1.1` and `v0.1.2` published successfully via `.github/workflows/release.yml` with GitHub Releases.
+
 ## 2026-12-28 — Intra-PR Task Waves & Scope Verification: `sdo-task-waves`
 
 - **Delivered:**
