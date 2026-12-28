@@ -1,0 +1,7 @@
+version: 1
+portfolio: v0-wedge
+lane: chore
+depends_on: []
+shared_surfaces:
+  - "packages/*/package.json"
+contract_files: []

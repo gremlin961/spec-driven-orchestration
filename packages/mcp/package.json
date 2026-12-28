@@ -1,6 +1,6 @@
 {
   "name": "@gremlin961/sdo-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stateless stdio MCP server exposing SDO portfolio, conflict, brief, claim, takeover, and init operations as structured JSON-RPC 2.0 tools",
   "license": "MIT",
   "type": "module",
