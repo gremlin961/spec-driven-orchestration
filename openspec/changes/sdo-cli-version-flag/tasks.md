@@ -1,0 +1,13 @@
+## 1. CLI Argument Parsing & Version Resolution
+
+- [ ] 1.1 Add `{ kind: "version" }` to `ParseArgsResult` in `packages/cli/src/args.ts`, parse top-level `--version` and `-v` (rejecting any trailing arguments with `{ kind: "error", message }`), and add `--version, -v` to `TOP_LEVEL_HELP`; verify with `pnpm --filter @gremlin961/sdo-cli typecheck` <!-- sdo: { owns: ["packages/cli/src/args.ts"], reads: ["openspec/changes/sdo-cli-version-flag/design.md"] } -->
+- [ ] 1.2 Implement and export `resolveCliVersion(packageJsonPath?: string): string` (reading `../package.json` via `import.meta.url` with `"0.0.0"` fallback) and handle `parsed.kind === "version"` in `runCli` (`packages/cli/src/index.ts`) before `CommandContext` creation to write `<version>\n` to stdout and return `0`; verify with `pnpm --filter @gremlin961/sdo-cli build && node packages/cli/dist/bin.js --version && node packages/cli/dist/bin.js -v` <!-- sdo: { owns: ["packages/cli/src/index.ts"], depends_on: ["1.1"], reads: ["packages/cli/src/commands/init.ts", "packages/cli/package.json"] } -->
+
+## 2. Unit Tests
+
+- [ ] 2.1 Add argument-parsing and help-text unit tests in `packages/cli/src/args.test.ts` covering `parseArgs(["--version"])`, `parseArgs(["-v"])`, trailing-argument rejection (`["--version", "extra"]`, `["-v", "--json"]`), subcommand-scoped rejection (`["status", "--version"]`, `["graph", "-v"]`), `getHelpText()` containing `--version, -v`, and `runCli` exit code `2` on invalid version invocations; verify with `pnpm --filter @gremlin961/sdo-cli test -- src/args.test.ts` <!-- sdo: { owns: ["packages/cli/src/args.test.ts"], depends_on: ["1.2"], reads: ["packages/cli/src/args.ts"] } -->
+- [ ] 2.2 Add runtime version resolution and `runCli` unit tests in `packages/cli/src/commands.test.ts` covering `resolveCliVersion()` matching `packages/cli/package.json`, `resolveCliVersion(path)` fallback to `"0.0.0"` on missing/invalid/empty-version JSON, and `runCli(["--version"])` / `runCli(["-v"])` printing `<version>\n` with exit code `0`, empty stderr, and zero Git/forge calls outside a Git repository; verify with `pnpm --filter @gremlin961/sdo-cli test -- src/commands.test.ts` <!-- sdo: { owns: ["packages/cli/src/commands.test.ts"], depends_on: ["1.2"], reads: ["packages/cli/src/index.ts", "packages/cli/package.json"] } -->
+
+## 3. Verification & Archive
+
+- [ ] 3.1 Sync with `git fetch origin && git merge origin/main` (never rebase pushed Draft PR), run full `pnpm verify`, `openspec validate --all --strict`, and `pnpm sdo check sdo-cli-version-flag`, archive via `openspec archive sdo-cli-version-flag`, and re-run `pnpm verify` and `openspec validate --all --strict` to confirm all gates pass before marking ready for review
