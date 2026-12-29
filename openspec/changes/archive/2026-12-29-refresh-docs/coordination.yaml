@@ -1,0 +1,11 @@
+version: 1
+portfolio: v0-post-release
+lane: chore
+depends_on: []
+shared_surfaces:
+  - "docs/architecture.md"
+  - "docs/runbooks/*"
+  - "AGENTS.md"
+  - "STATE.md"
+  - "JOURNAL.md"
+contract_files: []

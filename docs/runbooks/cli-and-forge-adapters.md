@@ -1,9 +1,9 @@
-# Runbook: `@sdo/core`, `@sdo/forge`, `sdo` CLI & Forge Adapters
+# Runbook: `@gremlin961/sdo-*`, `sdo` CLI, MCP Server & Forge Adapters
 
 ## Design Rules
-- **Stateless execution:** Every `sdo` command computes its result fresh from Git + `ForgeAdapter` — no daemon, no local database, no cache files committed to Git.
-- **Machine-readable output:** Every CLI command must support `--json` with stable exit codes so skills, orchestrators, and GitHub Actions can consume it deterministically.
-- **Adapter isolation:** All forge/GitHub I/O goes through `ForgeAdapter` (`@sdo/forge`), with an injectable `CommandRunner` so unit tests run hermetically without network calls.
+- **Stateless execution:** Every `sdo` command and `sdo-mcp` tool computes its result fresh from Git + `ForgeAdapter` — no daemon, no local database, no cache files committed to Git.
+- **Machine-readable output:** Every CLI command must support `--json` with stable exit codes so skills, orchestrators, `sdo-mcp`, and GitHub Actions can consume it deterministically.
+- **Adapter isolation:** All forge/GitHub I/O goes through `ForgeAdapter` (`@gremlin961/sdo-forge`), with an injectable `CommandRunner` so unit tests run hermetically without network calls.
 - **Offline safety:** `derivePortfolioState` requires `forgeAvailable: true` before emitting `ready_to_claim`. When offline, changes with satisfied deps stay `spec_merged_blocked` with `"forge-offline"` in `blockedReasons`.
 
 ## GitHub Forge Adapter (`gh`-backed)
@@ -16,7 +16,7 @@
   An empty expected OID guarantees atomic server-side rejection if another actor raced to claim the same change.
 - **Offline degradation:** When `gh` is unauthenticated or offline, fall back to `GitOnlyAdapter` and mark forge-derived fields explicitly as unavailable.
 
-### Verified GraphQL queries & `gh` lessons `github-forge-adapter` implementation
+### Verified GraphQL queries & `gh` lessons (`github-forge-adapter` implementation)
 - **Paginated open-PR scan (`GitHubForgeAdapter.listOpenPullRequests`):**
   ```graphql
   query($owner: String!, $name: String!, $cursor: String) {
@@ -54,7 +54,7 @@
 - **PR trailer updates:** Fetch body with `gh pr view <prId> --json body` and `JSON.parse` (avoids `--jq .body` trailing-newline drift), run `upsertSdoPrTrailer`, then `gh pr edit <prId> --body-file -` passing the body through `stdin` so human prose is preserved byte-for-byte outside the `<!-- sdo:v1 ... -->` block.
 - **Race detection on lease push:** `git push --force-with-lease=refs/heads/<branch>: ...` fails with `stale info` / `already exists` / `rejected` when the ref appeared concurrently. Map that to `{ ok: false, reason: "already-claimed" }`; other failures map to `"git-error"`. Never retry or overwrite.
 - **GraphQL rate limits / errors:** `gh api graphql` may exit 0 with `{ "errors": [...] }`; always parse the JSON envelope and surface `errors[].message` before reading `data`.
-- **Workspace type resolution in `@sdo/forge`:** `packages/forge/tsconfig.json` maps `@sdo/core` to `../core/src/index.ts` for `--noEmit` typecheck, and `vitest.config.ts` aliases `@sdo/core` to the core source so tests run before any build. `tsconfig.build.json` resolves the built `@sdo/core` `dist/index.d.ts`; `pnpm -r build` builds packages in topological order (core before forge).
+- **Workspace type resolution in `@gremlin961/sdo-forge`:** `packages/forge/tsconfig.json` maps `@gremlin961/sdo-core` to `../core/src/index.ts` for `--noEmit` typecheck, and `vitest.config.ts` aliases `@gremlin961/sdo-core` to the core source so tests run before any build. `tsconfig.build.json` resolves the built `@gremlin961/sdo-core` `dist/index.d.ts`; `pnpm -r build` builds packages in topological order (core before forge).
 - **Test fixture pattern:** Mock `CommandRunner` and branch on command/args: `queryOf(call).includes("pullRequests")` vs `refs(refPrefix` for GraphQL responses, and `call.args[0]` (`push`, `rev-parse`, `pr`, `show`, `for-each-ref`) for git/gh subcommands.
 
 ## Derived Portfolio State Machine (`derivePortfolioState`)
@@ -67,7 +67,22 @@
 - **Two CAS-protected modes:**
   - `--mode resume` (default for `stale` open Impl PRs): fetches `origin/sdo/impl/<change>`, checks out at `expectedHeadSha`, commits `chore(sdo): takeover <change> (resume)`, pushes with `--force-with-lease=refs/heads/sdo/impl/<change>:<expectedHeadSha>` (`pushBranchWithExpectedSha`), updates the PR `<!-- sdo:v1 ... -->` trailer, and posts a handoff audit comment. Aborts with `cas-mismatch` and zero PR mutations if the original actor pushed concurrently.
   - `--mode reset` (default for `orphaned` remote branches, optional for `stale` PRs): executes `deleteRemoteBranchWithExpectedSha` **first** (so a concurrent push aborts before any PR is closed), comments on and closes the stale PR (if any, tolerating GitHub auto-close on branch deletion), then creates a fresh lease branch off `origin/main` and opens a replacement Draft PR.
-- **Guardrails:** Active leases (`ageMs <= staleAfterMs`) are refused unless `--force` is explicitly passed. In `@sdo/mcp`, `sdo_takeover` defaults `dryRun: true` just like `sdo_claim`.
+- **Guardrails:** Active leases (`ageMs <= staleAfterMs`) are refused unless `--force` is explicitly passed. In `@gremlin961/sdo-mcp`, `sdo_takeover` defaults `dryRun: true` just like `sdo_claim`.
+
+## Repository Bootstrap & Bundled Assets (`sdo init` / `sdo_init`)
+- `packages/cli/scripts/sync-assets.mjs` mirrors canonical `openspec/schemas/sdo/` and all 4 `skills/sdo-*` directories into `packages/cli/assets/` (gitignored, published via `"files": ["dist", "assets"]`).
+- `packages/cli/src/assets.test.ts` enforces byte-for-byte parity on every test run, and `@gremlin961/sdo-cli` / `@gremlin961/sdo-mcp` test/build scripts invoke `sync-assets` so clean checkouts (`rm -rf packages/*/dist && pnpm verify`) always pass.
+- `sdo init` validates the target is inside a Git repo (`git rev-parse --show-toplevel`), prevents path traversal on `--skills-dir`, validates `--cli-pkg` (defaulting at runtime to `@gremlin961/sdo-cli`'s own `package.json` name), auto-detects `--verify-cmd` (`scripts.verify` → `scripts.test` across `pnpm`/`yarn`/`npm`/`bun`, fallback `"pnpm verify"`), updates `openspec/config.yaml` surgically while preserving comments/`context:`/`rules:`, and writes `AGENTS.md` strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers. In `@gremlin961/sdo-mcp`, `sdo_init` defaults `dryRun: true`.
+
+## Intra-PR Task Waves & Scope Verification (`sdo tasks` / `sdo_tasks`)
+- Shared glob matching (`globsPotentiallyOverlap`, `globMatchesPath`) lives in `@gremlin961/sdo-core` (`packages/core/src/glob.ts`) and is re-exported by `@gremlin961/sdo-conflicts`.
+- `parseTasksMarkdown`, `resolveTaskWaves`, and `checkTaskScope` (`packages/core/src/tasks.ts`) parse inline and indented `<!-- sdo: ... -->` YAML blocks (`owns`, `depends_on`, `reads`), ignoring fenced code blocks and inline backtick spans; auto-serialize overlapping `owns` globs and read-after-write edges; treat unannotated tasks as exclusive serial barriers; and reject manager-exclusive paths (`tasks.md`) in `owns`.
+- `sdo brief` embeds resolved `taskWaves`; `sdo check` validates active `tasks.md` annotations and emits `TASK_SHARED_SURFACE_OVERLAP` warnings; `sdo tasks <change> --check-scope <task-id> [--base <ref>]` validates git changed/untracked files against declared `owns` globs. `sdo_tasks` is read-only and takes no `dryRun`.
+
+## Stateless MCP Server (`@gremlin961/sdo-mcp`, `sdo-mcp`)
+- Zero-dependency newline-delimited JSON-RPC 2.0 MCP stdio server (`packages/mcp/src/protocol.ts`, `tools.ts`) delegating in-process to `@gremlin961/sdo-cli` `runCli`.
+- Supports MCP protocol versions `2025-03-26` (default) and `2024-11-05`; intentionally preserves `serverInfo.name = "@sdo/mcp"` per `openspec/specs/sdo-mcp/spec.md`.
+- `stdout` emits strictly newline-delimited JSON-RPC 2.0 messages (diagnostics go to `stderr`); every tool returns serialized JSON `content` plus matching `structuredContent`, with `isError: true` on non-zero CLI gate exits. All 3 mutating tools (`sdo_claim`, `sdo_takeover`, `sdo_init`) default `dryRun: true`.
 
 ## CI Gate & Merge-Order Hardening
 - `.github/workflows/sdo-check.yml` MUST include `ready_for_review` in `on.pull_request.types` (`[opened, synchronize, reopened, ready_for_review]`) so transitioning a Draft PR to Ready for review always re-evaluates `RECONCILE_GATE_BLOCKED`.
