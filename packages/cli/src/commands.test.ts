@@ -1,5 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { GitOnlyAdapter, upsertSdoPrTrailer } from "@gremlin961/sdo-forge";
+import { resolveCliVersion } from "./index.js";
 import {
   FIXED_NOW,
   MockForgeAdapter,
@@ -810,5 +815,84 @@ describe("sdo conflicts", () => {
     expect(payload.forgeAvailable).toBe(false);
     expect(payload.offlineReason).toContain("gh unavailable");
     expect(payload.findings).toEqual([]);
+  });
+});
+
+describe("sdo --version / -v", () => {
+  const expectedPkgVersion = (
+    JSON.parse(
+      readFileSync(
+        fileURLToPath(new URL("../package.json", import.meta.url)),
+        "utf8",
+      ),
+    ) as { version: string }
+  ).version;
+
+  it("resolveCliVersion reads packages/cli/package.json at runtime", () => {
+    expect(resolveCliVersion()).toBe(expectedPkgVersion);
+  });
+
+  it("resolveCliVersion trims valid versions and falls back to 0.0.0 on errors or invalid values", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sdo-version-test-"));
+    try {
+      const trimmedPath = join(dir, "trimmed.json");
+      writeFileSync(trimmedPath, JSON.stringify({ version: "  1.2.3-beta.1  " }), "utf8");
+      expect(resolveCliVersion(trimmedPath)).toBe("1.2.3-beta.1");
+
+      const missingPath = join(dir, "does-not-exist.json");
+      expect(resolveCliVersion(missingPath)).toBe("0.0.0");
+
+      const invalidJsonPath = join(dir, "invalid.json");
+      writeFileSync(invalidJsonPath, "{not valid json", "utf8");
+      expect(resolveCliVersion(invalidJsonPath)).toBe("0.0.0");
+
+      const emptyVersionPath = join(dir, "empty.json");
+      writeFileSync(emptyVersionPath, JSON.stringify({ version: "   " }), "utf8");
+      expect(resolveCliVersion(emptyVersionPath)).toBe("0.0.0");
+
+      const missingFieldPath = join(dir, "no-version.json");
+      writeFileSync(missingFieldPath, JSON.stringify({ name: "@gremlin961/sdo-cli" }), "utf8");
+      expect(resolveCliVersion(missingFieldPath)).toBe("0.0.0");
+
+      const nonStringPath = join(dir, "non-string.json");
+      writeFileSync(nonStringPath, JSON.stringify({ version: 123 }), "utf8");
+      expect(resolveCliVersion(nonStringPath)).toBe("0.0.0");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("runCli prints <version>\\n with exit 0, empty stderr, and zero git/forge calls outside a Git repo", async () => {
+    const nonGitDir = mkdtempSync(join(tmpdir(), "sdo-version-nogit-"));
+    let runnerCalls = 0;
+    let adapterCalls = 0;
+    try {
+      const deps = {
+        cwd: nonGitDir,
+        runner: async () => {
+          runnerCalls += 1;
+          throw new Error("runner must not be called for --version");
+        },
+        adapterFactory: async () => {
+          adapterCalls += 1;
+          throw new Error("adapterFactory must not be called for --version");
+        },
+      };
+
+      const longFlag = await runCaptured(["--version"], deps);
+      expect(longFlag.exitCode).toBe(0);
+      expect(longFlag.stdout).toBe(`${expectedPkgVersion}\n`);
+      expect(longFlag.stderr).toBe("");
+
+      const shortFlag = await runCaptured(["-v"], deps);
+      expect(shortFlag.exitCode).toBe(0);
+      expect(shortFlag.stdout).toBe(`${expectedPkgVersion}\n`);
+      expect(shortFlag.stderr).toBe("");
+
+      expect(runnerCalls).toBe(0);
+      expect(adapterCalls).toBe(0);
+    } finally {
+      rmSync(nonGitDir, { recursive: true, force: true });
+    }
   });
 });

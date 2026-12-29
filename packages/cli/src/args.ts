@@ -154,6 +154,7 @@ export type ParsedCommand =
 export type ParseArgsResult =
   | { kind: "command"; command: ParsedCommand }
   | { kind: "help"; command?: CommandName }
+  | { kind: "version" }
   | { kind: "error"; message: string };
 
 interface FlagSpec {
@@ -393,6 +394,13 @@ export function parseArgs(argv: readonly string[]): ParseArgsResult {
       return { kind: "help", command: second };
     }
     return { kind: "help" };
+  }
+
+  if (first === "--version" || first === "-v") {
+    if (argv.length > 1) {
+      return error(`Unexpected argument '${argv[1]!}' for 'sdo ${first}'`);
+    }
+    return { kind: "version" };
   }
 
   if (!isCommandName(first)) {
@@ -683,7 +691,8 @@ Commands:
   init       Non-destructively bootstrap SDO schema, config, skills, CI, and AGENTS.md
 
 Options:
-  --help, -h  Show this help message
+  --help, -h     Show this help message
+  --version, -v  Show CLI version
 
 Run 'sdo <command> --help' for command-specific usage.
 `;
