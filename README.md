@@ -2,6 +2,42 @@
 
 **Spec-Driven Orchestration (SDO)** is an additive multi-workstream orchestration layer built on top of stock [OpenSpec](https://openspec.dev/) (`1.11.0+`). It turns repo-native specs into a deterministic, harness-agnostic coordination plane for `N humans × M agents` working across parallel git worktrees, orchestrators (T3 Code, Orca, Herdr), and persistent background agents.
 
+## Why SDO / How It Works
+
+- **Strictly additive over stock OpenSpec (`1.11.0+`):** Zero patches to `openspec`, zero daemon, and zero local DB or central `portfolio.yaml`. Per-change `coordination.yaml` artifacts live in Git, while live portfolio state is derived deterministically from `main`, open PRs, and `sdo/*` refs.
+- **Collision-free `N humans × M agents` worktrees:** Each change acquires an atomic `sdo/impl/<change>` branch lease via server-side `--force-with-lease` CAS push and a Draft PR trailer—preventing duplicate claims across humans, harnesses, and background agents without silent lease stealing.
+- **Structural conflict & surface detection:** `sdo conflicts` scans `main` plus open Spec and Impl PRs (including drafts) to catch overlapping delta-spec requirements, `shared_surfaces` globs, and mid-flight contract drift before merge.
+- **Parallel DAGs with a contract reconciliation gate:** Declare `hard` (sequential) or opt-in `contract` (parallel against `## Interface Contracts`) dependencies. Downstream `contract` workstreams can implement in parallel once upstream specs merge, while CI (`sdo check --ci`) blocks `ready_for_review` until upstream archives on `main`, `origin/main` is merged, and contract hashes are reconciled.
+
+```mermaid
+flowchart TD
+  subgraph P1["Phase 1: Spec PR (shared contract plane)"]
+    S1["Propose change + coordination.yaml on sdo/spec/change-id"] --> S2["Human review and merge Spec PR to main"]
+  end
+
+  subgraph P2["Phase 2: Parallel Implementation and Archive"]
+    I1["sdo ready + sdo claim: atomic sdo/impl/change-id Draft PR lease"] --> I2["Implement in parallel worktrees (optional intra-PR sdo tasks waves)"]
+    I2 --> I3["sdo conflicts + contract reconcile gate + sdo check --ci"]
+    I3 --> I4["openspec archive + mark ready + human merge to main"]
+  end
+
+  S2 --> I1
+```
+
+```text
+$ sdo status
+Portfolio status (forge: online)
+- session-store [implementing] source=main checks=passing lease=@alice (harness=claude-code, agent=w1) health=active branch=sdo/impl/session-store
+- oauth-refresh [ready_to_claim] source=main checks=none
+- audit-export [spec_merged_blocked] source=main checks=none
+    blocked: hard-dependency:session-store:upstream-not-archived
+- rate-limiter [spec_in_review] source=open-spec-pr #45 @bob checks=passing
+
+$ sdo ready
+Ready to claim (forge: online):
+- oauth-refresh [ready_to_claim]
+```
+
 ## Agent & Harness Quickstart (One-Shot Setup)
 
 **Using a coding agent** (Claude Code, Codex, Cursor, OpenCode, Antigravity, T3 Code): open your target Git repository and send it this prompt:
@@ -18,8 +54,8 @@ Requires **Node `>=22`**, **`openspec` `1.11.0+`** on `PATH`, and **`gh`** (auth
 node -v                         # >= 22.0.0
 openspec --version || npm install -g @fission-ai/openspec
 gh auth status                  # optional; required for live PR/lease commands
-# Optional global CLI install (or use npx @gremlin961/sdo-cli below):
-npm install -g @gremlin961/sdo-cli
+# Optional global CLI install (or use npx -y @gremlin961/sdo-cli@latest below):
+npm install -g @gremlin961/sdo-cli@latest
 ```
 
 ### 2. Initialize Stock OpenSpec Skills (If Not Already Initialized)
@@ -47,10 +83,10 @@ Preview every file first, then apply:
 
 ```bash
 # Preview all planned file creations/updates without writing to disk
-npx @gremlin961/sdo-cli init --skills-dir <harness-skills-dir> --dry-run
+npx -y @gremlin961/sdo-cli@latest init --skills-dir <harness-skills-dir> --dry-run
 
 # Bootstrap openspec/schemas/sdo/, openspec/config.yaml, skills, .github/workflows/sdo-check.yml, and AGENTS.md
-npx @gremlin961/sdo-cli init --skills-dir <harness-skills-dir>
+npx -y @gremlin961/sdo-cli@latest init --skills-dir <harness-skills-dir>
 ```
 
 - **Non-destructive & idempotent:** Existing `openspec/config.yaml` keeps its comments, `context:`, and `rules:` verbatim while switching `schema: sdo`; `AGENTS.md` is updated strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers; differing pre-existing unmanaged files are skipped unless `--force` is passed.
@@ -86,11 +122,13 @@ codex mcp add sdo -- npx -y @gremlin961/sdo-mcp
 
 ```bash
 openspec schema validate sdo
-npx @gremlin961/sdo-cli check --offline
-npx @gremlin961/sdo-cli status              # confirms forgeAvailable: true when gh is authenticated
+npx -y @gremlin961/sdo-cli@latest check --offline
+npx -y @gremlin961/sdo-cli@latest status      # confirms forgeAvailable: true when gh is authenticated
 ```
 
 Commit the scaffolded files on a branch/PR. After `.github/workflows/sdo-check.yml` merges to `main`, the repository owner should enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) on `main` branch protection to prevent out-of-date merges.
+
+- **Brownfield OpenSpec repos:** Before opening your bootstrap PR, fix any pre-existing `openspec validate --all --strict` warnings on older specs, reconcile any pre-existing Git workflow section in `AGENTS.md` with the managed `<!-- sdo:agents:start -->` block, and run `openspec update` if stock skills like `openspec-verify-change` are missing.
 
 ---
 

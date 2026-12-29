@@ -1,0 +1,7 @@
+version: 1
+portfolio: v0-post-release
+lane: chore
+depends_on: []
+shared_surfaces:
+  - "README.md"
+contract_files: []
