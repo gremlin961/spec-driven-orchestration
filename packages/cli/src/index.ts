@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type {
   ChangeId,
   ContractHash,
@@ -36,6 +38,28 @@ import { runInitCommand } from "./commands/init.js";
 import { runTasksCommand } from "./commands/tasks.js";
 
 export type { TakeoverMode };
+
+const CLI_PACKAGE_JSON_PATH = fileURLToPath(
+  new URL("../package.json", import.meta.url),
+);
+
+export function resolveCliVersion(
+  packageJsonPath: string = CLI_PACKAGE_JSON_PATH,
+): string {
+  try {
+    const raw = readFileSync(packageJsonPath, "utf8");
+    const parsed = JSON.parse(raw) as { version?: unknown };
+    if (
+      typeof parsed.version === "string" &&
+      parsed.version.trim().length > 0
+    ) {
+      return parsed.version.trim();
+    }
+  } catch {
+    // Fallback below when package.json cannot be read or parsed.
+  }
+  return "0.0.0";
+}
 
 export interface LoadedRepoPortfolio {
   baseRef: string; // e.g., "origin/main" | "main" | "HEAD"
@@ -96,6 +120,10 @@ export async function runCli(
   const parsed = parseArgs(argv);
   if (parsed.kind === "help") {
     stdout(getHelpText(parsed.command));
+    return 0;
+  }
+  if (parsed.kind === "version") {
+    stdout(`${resolveCliVersion()}\n`);
     return 0;
   }
   if (parsed.kind === "error") {

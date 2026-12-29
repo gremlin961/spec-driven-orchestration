@@ -322,6 +322,7 @@ describe("parseArgs valid invocations", () => {
     expect(getHelpText()).toContain("graph");
     expect(getHelpText()).toContain("init");
     expect(getHelpText()).toContain("tasks");
+    expect(getHelpText()).toContain("--version, -v");
     expect(getHelpText("graph")).toContain("Usage: sdo graph");
     expect(getHelpText("init")).toContain("Usage: sdo init");
     expect(getHelpText("tasks")).toContain("Usage: sdo tasks <change>");
@@ -329,6 +330,11 @@ describe("parseArgs valid invocations", () => {
       kind: "help",
       command: "tasks",
     });
+  });
+
+  it("parses top-level version requests", () => {
+    expect(parseArgs(["--version"])).toEqual({ kind: "version" });
+    expect(parseArgs(["-v"])).toEqual({ kind: "version" });
   });
 });
 
@@ -407,6 +413,21 @@ describe("parseArgs usage errors", () => {
     expect(expectError(["init", "--offline"])).toMatch(/Unknown flag '--offline'/);
   });
 
+  it("rejects trailing arguments and subcommand-scoped version flags", () => {
+    expect(expectError(["--version", "extra"])).toBe(
+      "Unexpected argument 'extra' for 'sdo --version'",
+    );
+    expect(expectError(["-v", "--json"])).toBe(
+      "Unexpected argument '--json' for 'sdo -v'",
+    );
+    expect(expectError(["status", "--version"])).toBe(
+      "Unknown flag '--version' for 'sdo status'",
+    );
+    expect(expectError(["graph", "-v"])).toBe(
+      "Unknown flag '-v' for 'sdo graph'",
+    );
+  });
+
   it("runCli exits 2 on usage errors, 0 on help", async () => {
     const usageErr = await runCaptured(["frobnicate"], {});
     expect(usageErr.exitCode).toBe(2);
@@ -417,9 +438,42 @@ describe("parseArgs usage errors", () => {
     expect(badDuration.exitCode).toBe(2);
     expect(badDuration.stderr).toContain("Invalid --stale-after duration");
 
+    const trailingVersion = await runCaptured(["--version", "extra"], {});
+    expect(trailingVersion.exitCode).toBe(2);
+    expect(trailingVersion.stderr).toContain(
+      "Unexpected argument 'extra' for 'sdo --version'",
+    );
+    expect(trailingVersion.stdout).toBe("");
+
+    const trailingShortVersion = await runCaptured(["-v", "--json"], {});
+    expect(trailingShortVersion.exitCode).toBe(2);
+    expect(trailingShortVersion.stderr).toContain(
+      "Unexpected argument '--json' for 'sdo -v'",
+    );
+    expect(trailingShortVersion.stdout).toBe("");
+
+    const subcommandVersion = await runCaptured(["status", "--version"], {});
+    expect(subcommandVersion.exitCode).toBe(2);
+    expect(subcommandVersion.stderr).toContain(
+      "Unknown flag '--version' for 'sdo status'",
+    );
+    expect(subcommandVersion.stdout).toBe("");
+
+    const subcommandShortVersion = await runCaptured(["graph", "-v"], {});
+    expect(subcommandShortVersion.exitCode).toBe(2);
+    expect(subcommandShortVersion.stderr).toContain(
+      "Unknown flag '-v' for 'sdo graph'",
+    );
+    expect(subcommandShortVersion.stdout).toBe("");
+
     const help = await runCaptured(["claim", "--help"], {});
     expect(help.exitCode).toBe(0);
     expect(help.stdout).toContain("Usage: sdo claim");
     expect(help.stderr).toBe("");
+
+    const topHelp = await runCaptured(["--help"], {});
+    expect(topHelp.exitCode).toBe(0);
+    expect(topHelp.stdout).toContain("--version, -v");
+    expect(topHelp.stderr).toBe("");
   });
 });
