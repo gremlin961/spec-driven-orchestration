@@ -1,5 +1,12 @@
 # JOURNAL.md
 
+## 2026-12-29 — Documentation Refresh: `refresh-docs`
+
+- **Delivered:**
+  - Updated `docs/architecture.md` from Wave 3 to the shipped `v0.1.2` architecture: all 5 `@gremlin961/sdo-*` packages, complete 4-skill catalog, accurate `ForgeAdapter` interface (with `availability` and CAS takeover / PR handoff methods), all 10 CLI commands, stateless `@gremlin961/sdo-mcp` stdio server (10 tools, safe `dryRun: true` defaults), operator-gated `sdo takeover`, `sdo init` bootstrap, intra-PR task waves & scope verification (`sdo tasks` + `tasks.md` annotations), CI gate hardening, OIDC Trusted Publishing releases, and workspace package map.
+  - Updated `docs/runbooks/cli-and-forge-adapters.md` and `docs/runbooks/openspec-and-sdo.md` to use `@gremlin961/sdo-*` package names and document `sdo init` bundled asset syncing, `sdo tasks` / `sdo_tasks` task waves and shared glob matching, `@gremlin961/sdo-mcp` runtime conventions, and canonical import path guidance in `design.md#interface-contracts`.
+  - Removed pre-scaffold wording from `AGENTS.md` (49 lines, well under the 150-line cap) and updated `STATE.md`.
+
 ## 2026-12-28 — State Refresh: `update-state`
 
 - **Delivered:**

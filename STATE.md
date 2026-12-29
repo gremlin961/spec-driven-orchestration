@@ -29,6 +29,7 @@
 | 12 | `bump-0-1-2` | `chore` | — | Lockstep bump `0.1.1` → `0.1.2` releasing `sdo-task-waves` | Archived on `main` (PR #33) |
 | 13 | `readme-agent-install` | `chore` | — | Agent & Harness Quickstart and MCP setup guide in `README.md` | Archived on `main` (PR #34) |
 | 14 | `readme-agent-prompt-wording` | `chore` | — | Clarify human copy-paste prompt vs agent/manual setup steps in `README.md` Quickstart | Archived on `main` (PR #35) |
+| 15 | `update-state` | `chore` | — | Refresh `STATE.md` to `v0.1.2` and backfill `JOURNAL.md` | Archived on `main` (PR #36) |
 
 ## Active / Parked Changes
 
