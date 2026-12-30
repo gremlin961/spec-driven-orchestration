@@ -1,6 +1,6 @@
 {
   "name": "@gremlin961/sdo-conflicts",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Stateless 3-source portfolio snapshot builder and structural delta-spec/contract conflict detector for Spec-Driven Orchestration",
   "license": "MIT",
   "type": "module",
