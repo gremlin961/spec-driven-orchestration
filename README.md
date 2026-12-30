@@ -38,97 +38,55 @@ Ready to claim (forge: online):
 - oauth-refresh [ready_to_claim]
 ```
 
-## Agent & Harness Quickstart (One-Shot Setup)
+## When Not to Use SDO
 
-**Using a coding agent** (Claude Code, Codex, Cursor, OpenCode, Antigravity, T3 Code): open your target Git repository and send it this prompt:
+- **GitFlow or multi-branch integration workflows:** SDO assumes trunk-based development targeting `main` (`origin/main` is the canonical contract plane and merge base). Long-lived `develop` / `release/*` branches or rebase-only/force-push PR policies break SDO's snapshot, lease, and reconciliation model.
+- **Non-GitHub forges (for now):** v0 ships `GitHubForgeAdapter` (via `gh`) plus an offline `GitOnlyAdapter`. Offline read commands work anywhere, but PR-backed leases, live conflict scanning, and `sdo ready` require GitHub.
+- **Solo, single-agent work or throwaway spikes:** If one person is running one agent serially, stock OpenSpec (or plain PRs) is lighter—SDO pays off once parallel worktrees or multiple humans/agents risk colliding.
+- **Unattended auto-merge pipelines:** SDO is human-in-the-loop by design: humans review Spec PRs, merge Impl PRs, and explicitly authorize stale-lease takeovers (`sdo takeover`).
 
-> Follow the **Agent & Harness Quickstart** in `https://github.com/gremlin961/spec-driven-orchestration/blob/main/README.md` to set up SDO and the SDO MCP server in this repository.
+## Agent & Harness Quickstart
 
-**Instructions for the agent (or manual setup):** Execute steps 1–5 below inside the target Git repository. You do **not** need to clone this repository — `@gremlin961/sdo-cli` bundles the SDO OpenSpec schema, all 4 SDO skills, the CI workflow, and the `AGENTS.md` block.
+Open your target Git repository in your coding agent (Claude Code, Codex, Cursor, OpenCode, Antigravity, or T3 Code) and paste this prompt. You do **not** need to clone this repository—`@gremlin961/sdo-cli` bundles the SDO schema, skills, CI workflow, and `AGENTS.md` block.
 
-### 1. Preflight Checks
+```text
+Set up Spec-Driven Orchestration (SDO) in this Git repository:
 
-Requires **Node `>=22`**, **`openspec` `1.11.0+`** on `PATH`, and **`gh`** (authenticated via `gh auth login` for online PR/lease features; read commands degrade cleanly offline with `--offline`).
+1. Preflight & OpenSpec: Verify Node >= 22 (`node -v`) and check `gh auth status` (optional; needed for online PR/lease features). Check `openspec --version` (requires 1.11.0+): if `openspec` is missing, ask for my approval before running `npm install -g @fission-ai/openspec`. If `openspec/` is not initialized in this repo yet, run `openspec init` for your harness so stock `openspec-*` skills are installed.
+2. Bootstrap SDO: Pick the `--skills-dir` for the harness you are running in:
+   - Claude Code: `.claude/skills`
+   - Codex / OpenCode / Antigravity / T3 Code: `.agents/skills`
+   - Cursor: `.cursor/skills`
+   - Other / repo-local default: `skills`
+   Preview with `npx -y @gremlin961/sdo-cli@latest init --skills-dir <dir> --dry-run`, then run it without `--dry-run`.
+3. Register SDO MCP server: Ask for my approval before modifying MCP config to register `@gremlin961/sdo-mcp` (`claude mcp add sdo -- npx -y @gremlin961/sdo-mcp` for Claude Code, `codex mcp add sdo -- npx -y @gremlin961/sdo-mcp` for Codex, or `{"mcpServers":{"sdo":{"command":"npx","args":["-y","@gremlin961/sdo-mcp"]}}}` / your harness's MCP settings).
+4. Verify: Run `openspec schema validate sdo`, `npx -y @gremlin961/sdo-cli@latest check --offline`, and `npx -y @gremlin961/sdo-cli@latest status`.
+5. Finish: Report any pre-existing brownfield OpenSpec validation warnings or `AGENTS.md` Git-workflow overlaps to reconcile before opening a PR, and remind me to enable "Require branches to be up to date before merging" (or GitHub Merge Queue) on `main`.
+```
+
+### Or do it by hand
+
+Requires **Node `>=22`**, **`openspec` `1.11.0+`** on `PATH`, and **`gh`** (authenticated via `gh auth login` for online PR/lease features; read commands degrade cleanly with `--offline`).
 
 ```bash
-node -v                         # >= 22.0.0
-openspec --version || npm install -g @fission-ai/openspec
+# 1. Preflight & stock OpenSpec init (skip `openspec init` if openspec/ already exists)
+node -v && (openspec --version || npm install -g @fission-ai/openspec)
 gh auth status                  # optional; required for live PR/lease commands
-# Optional global CLI install (or use npx -y @gremlin961/sdo-cli@latest below):
-npm install -g @gremlin961/sdo-cli@latest
-```
+openspec init                   # installs stock openspec-* skills for your harness
 
-### 2. Initialize Stock OpenSpec Skills (If Not Already Initialized)
+# 2. Bootstrap SDO (skills-dir: .claude/skills | .agents/skills | .cursor/skills | skills)
+npx -y @gremlin961/sdo-cli@latest init --skills-dir <dir> --dry-run
+npx -y @gremlin961/sdo-cli@latest init --skills-dir <dir>
 
-The four `sdo-*` skills compose with stock OpenSpec skills (`openspec-explore`, `openspec-propose`, `openspec-apply-change`, `openspec-verify-change`, `openspec-archive-change`). If the target repository has not initialized OpenSpec yet, run:
-
-```bash
-openspec init
-```
-
-Select your harness(es) so the stock `openspec-*` skills are installed alongside `openspec/`.
-
-### 3. Bootstrap SDO into the Repository (`sdo init`)
-
-Pick the `--skills-dir` path your harness auto-discovers:
-
-| Harness / Setup | Recommended `--skills-dir` |
-| --- | --- |
-| Claude Code | `.claude/skills` |
-| Codex / OpenCode / Antigravity / T3 Code | `.agents/skills` |
-| Cursor | `.cursor/skills` |
-| Repo-local default (harness-agnostic) | `skills` *(default)* |
-
-Preview every file first, then apply:
-
-```bash
-# Preview all planned file creations/updates without writing to disk
-npx -y @gremlin961/sdo-cli@latest init --skills-dir <harness-skills-dir> --dry-run
-
-# Bootstrap openspec/schemas/sdo/, openspec/config.yaml, skills, .github/workflows/sdo-check.yml, and AGENTS.md
-npx -y @gremlin961/sdo-cli@latest init --skills-dir <harness-skills-dir>
-```
-
-- **Non-destructive & idempotent:** Existing `openspec/config.yaml` keeps its comments, `context:`, and `rules:` verbatim while switching `schema: sdo`; `AGENTS.md` is updated strictly inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->` markers; differing pre-existing unmanaged files are skipped unless `--force` is passed.
-- **Smart defaults & opt-outs:** `--verify-cmd` auto-detects `scripts.verify` → `scripts.test` from `package.json` (respecting `pnpm`/`yarn`/`npm`/`bun`, falling back to `pnpm verify` with a warning). Pass `--no-ci`, `--no-skills`, or `--no-agents` to omit optional artifacts.
-
-### 4. Register the SDO MCP Server (`@gremlin961/sdo-mcp`, Recommended)
-
-Exposes all 10 SDO commands as structured JSON-RPC 2.0 MCP tools over stdio (zero daemon, zero database). Mutating tools (`sdo_claim`, `sdo_takeover`, `sdo_init`) default to `dryRun: true` for safety.
-
-**Claude Code CLI:**
-```bash
-claude mcp add sdo -- npx -y @gremlin961/sdo-mcp
-```
-
-**Codex CLI:**
-```bash
-codex mcp add sdo -- npx -y @gremlin961/sdo-mcp
-```
-
-**Cursor / OpenCode / Antigravity / generic JSON MCP clients** (add to your MCP config, or configure via T3 Code's MCP server settings):
-```json
-{
-  "mcpServers": {
-    "sdo": {
-      "command": "npx",
-      "args": ["-y", "@gremlin961/sdo-mcp"]
-    }
-  }
-}
-```
-
-### 5. Verify & Enable Branch Protection
-
-```bash
+# 3. Verify
 openspec schema validate sdo
 npx -y @gremlin961/sdo-cli@latest check --offline
-npx -y @gremlin961/sdo-cli@latest status      # confirms forgeAvailable: true when gh is authenticated
+npx -y @gremlin961/sdo-cli@latest status
 ```
 
-Commit the scaffolded files on a branch/PR. After `.github/workflows/sdo-check.yml` merges to `main`, the repository owner should enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) on `main` branch protection to prevent out-of-date merges.
-
-- **Brownfield OpenSpec repos:** Before opening your bootstrap PR, fix any pre-existing `openspec validate --all --strict` warnings on older specs, reconcile any pre-existing Git workflow section in `AGENTS.md` with the managed `<!-- sdo:agents:start -->` block, and run `openspec update` if stock skills like `openspec-verify-change` are missing.
+- **Register `@gremlin961/sdo-mcp` (recommended):** Run `claude mcp add sdo -- npx -y @gremlin961/sdo-mcp` (Claude Code), `codex mcp add sdo -- npx -y @gremlin961/sdo-mcp` (Codex), or add `{"mcpServers":{"sdo":{"command":"npx","args":["-y","@gremlin961/sdo-mcp"]}}}` to your Cursor / OpenCode / Antigravity / T3 Code MCP config.
+- **Safe defaults & opt-outs:** `sdo init` is non-destructive and idempotent (preserving `openspec/config.yaml` comments/`context`/`rules` and updating `AGENTS.md` only inside `<!-- sdo:agents:start -->` ... `<!-- sdo:agents:end -->`). `--verify-cmd` auto-detects `scripts.verify` → `scripts.test`; pass `--no-ci`, `--no-skills`, `--no-agents`, or `--force` as needed.
+- **Branch protection & brownfield repos:** Commit the scaffolded files on a branch/PR; once `.github/workflows/sdo-check.yml` merges to `main`, enable **"Require branches to be up to date before merging"** (or GitHub Merge Queue) on `main`. For brownfield OpenSpec repos, fix any pre-existing `openspec validate --all --strict` warnings, reconcile any pre-existing Git-workflow section in `AGENTS.md`, and run `openspec update` if stock skills are missing.
 
 ---
 
